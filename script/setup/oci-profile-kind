@@ -1,0 +1,313 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+command_name=${1:-help}
+cluster_name=${KIND_CLUSTER_NAME:-oci-profile}
+work_dir=${KIND_WORK_DIR:-/tmp/containerd-${cluster_name}}
+kubernetes_version=${KUBERNETES_VERSION:-v1.38.0-rc.0}
+node_source_image=${KIND_NODE_SOURCE_IMAGE:-containerd-oci-profile-kubernetes:${kubernetes_version}}
+node_image=${KIND_NODE_IMAGE:-containerd-oci-profile:${kubernetes_version}}
+registry_image=${KIND_REGISTRY_IMAGE:-registry:2}
+registry_name=${cluster_name}-registry
+node_name=${cluster_name}-control-plane
+workload_image=${KIND_WORKLOAD_IMAGE:-docker.io/library/busybox:1.37.0}
+kubeconfig=${work_dir}/kubeconfig
+
+usage() {
+	cat <<EOF
+Usage: $0 <command>
+
+Commands:
+  up          Build containerd, create the kind cluster and start its registry
+  verify      Publish an OCI seccomp profile and verify kernel enforcement
+  status      Show the cluster, registry and kubeconfig path
+  kubeconfig  Print the kubeconfig path
+  down        Delete the cluster, registry and generated files
+  help        Show this help
+
+Environment:
+  KIND_CLUSTER_NAME       Cluster name (default: ${cluster_name})
+  KIND_WORK_DIR           Generated-file directory (default: ${work_dir})
+  KUBERNETES_VERSION      Kubernetes release used to build the node image
+                          (default: ${kubernetes_version})
+  KIND_NODE_SOURCE_IMAGE  Existing kind node image to use as the base
+  KIND_NODE_IMAGE         Node image containing this checkout's containerd
+  KIND_REGISTRY_IMAGE     Registry image (default: ${registry_image})
+  KIND_WORKLOAD_IMAGE     Test workload image (default: ${workload_image})
+  KIND_BASE_IMAGE         Optional base image passed to kind build node-image
+EOF
+}
+
+require_commands() {
+	local command
+	for command in "$@"; do
+		if ! command -v "${command}" >/dev/null; then
+			echo "required command not found: ${command}" >&2
+			exit 1
+		fi
+	done
+}
+
+docker_arch() {
+	case $(docker info --format '{{.Architecture}}') in
+		aarch64 | arm64) echo arm64 ;;
+		x86_64 | amd64) echo amd64 ;;
+		*)
+			echo "unsupported Docker architecture" >&2
+			exit 1
+			;;
+	esac
+}
+
+build_source_node_image() {
+	if docker image inspect "${node_source_image}" >/dev/null 2>&1; then
+		return
+	fi
+
+	local kind_args=(build node-image --type release --image "${node_source_image}")
+	if [[ -n ${KIND_BASE_IMAGE:-} ]]; then
+		kind_args+=(--base-image "${KIND_BASE_IMAGE}")
+	fi
+	kind "${kind_args[@]}" "${kubernetes_version}"
+}
+
+write_generated_files() {
+	mkdir -p "${work_dir}/image"
+	cp "${work_dir}/containerd" "${work_dir}/image/containerd"
+	cat >"${work_dir}/image/Dockerfile" <<EOF
+ARG BASE_IMAGE=kindest/node:latest
+FROM \${BASE_IMAGE}
+COPY --chmod=0755 containerd /usr/local/bin/containerd
+EOF
+	cat >"${work_dir}/kind.yaml" <<EOF
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+featureGates:
+  SecurityProfileOCI: true
+nodes:
+- role: control-plane
+EOF
+}
+
+load_workload_image() {
+	local arch=$1
+	if ! docker image inspect "${workload_image}" >/dev/null 2>&1; then
+		docker pull --platform "linux/${arch}" "${workload_image}"
+	fi
+	docker save --platform "linux/${arch}" "${workload_image}" |
+		docker exec -i "${node_name}" ctr --namespace k8s.io images import --platform "linux/${arch}" -
+}
+
+up() {
+	require_commands docker go kind kubectl
+	local arch
+	arch=$(docker_arch)
+	if kind get clusters | grep -Fxq "${cluster_name}"; then
+		echo "kind cluster ${cluster_name} already exists"
+		mkdir -p "${work_dir}"
+		if [[ ! -f ${kubeconfig} ]]; then
+			kind get kubeconfig --name "${cluster_name}" >"${kubeconfig}"
+		fi
+	else
+		mkdir -p "${work_dir}"
+		CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" go build -tags no_btrfs -o "${work_dir}/containerd" ./cmd/containerd
+		build_source_node_image
+		write_generated_files
+		docker build --build-arg "BASE_IMAGE=${node_source_image}" --tag "${node_image}" "${work_dir}/image"
+		kind create cluster \
+			--name "${cluster_name}" \
+			--image "${node_image}" \
+			--config "${work_dir}/kind.yaml" \
+			--kubeconfig "${kubeconfig}" \
+			--wait 90s
+	fi
+	if [[ $(docker inspect --format '{{.State.Running}}' "${registry_name}" 2>/dev/null || true) == false ]]; then
+		docker start "${registry_name}" >/dev/null
+	elif ! docker inspect "${registry_name}" >/dev/null 2>&1; then
+		docker run --detach \
+			--name "${registry_name}" \
+			--network "container:${node_name}" \
+			--restart unless-stopped \
+			"${registry_image}" >/dev/null
+	fi
+	load_workload_image "${arch}"
+	echo "cluster ${cluster_name} is ready"
+	echo "export KUBECONFIG=${kubeconfig}"
+}
+
+verify() {
+	require_commands docker kind kubectl python3
+	if ! kind get clusters | grep -Fxq "${cluster_name}"; then
+		echo "kind cluster ${cluster_name} does not exist; run '$0 up'" >&2
+		exit 1
+	fi
+	if ! docker inspect "${registry_name}" >/dev/null 2>&1; then
+		echo "registry ${registry_name} does not exist; run '$0 down' then '$0 up'" >&2
+		exit 1
+	fi
+
+	OCI_KIND_NODE=${node_name} \
+	OCI_KIND_KUBECONFIG=${kubeconfig} \
+	OCI_KIND_WORKLOAD_IMAGE=${workload_image} \
+	python3 - <<'PY'
+import hashlib
+import json
+import os
+import subprocess
+
+node = os.environ["OCI_KIND_NODE"]
+kubeconfig = os.environ["OCI_KIND_KUBECONFIG"]
+workload_image = os.environ["OCI_KIND_WORKLOAD_IMAGE"]
+registry = "http://127.0.0.1:5000"
+repository = registry + "/v2/seccomp-test/"
+manifest_type = "application/vnd.oci.image.manifest.v1+json"
+
+
+def docker(*args, data=None):
+    return subprocess.check_output(["docker", *args], input=data)
+
+
+def descriptor(data, media_type):
+    return {
+        "mediaType": media_type,
+        "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+    }
+
+
+def put(url, data, media_type):
+    docker(
+        "exec", "-i", node, "curl", "-fsS", "-X", "PUT",
+        "-H", "Content-Type: " + media_type, "--data-binary", "@-", url,
+        data=data,
+    )
+
+
+def push_blob(data, media_type):
+    desc = descriptor(data, media_type)
+    headers = docker(
+        "exec", node, "curl", "-fsSi", "-X", "POST", repository + "blobs/uploads/"
+    ).decode()
+    location = next(
+        line.split(": ", 1)[1]
+        for line in headers.splitlines()
+        if line.lower().startswith("location:")
+    )
+    if location.startswith("/"):
+        location = registry + location
+    separator = "&" if "?" in location else "?"
+    put(location + separator + "digest=" + desc["digest"], data, "application/octet-stream")
+    return desc
+
+
+config = push_blob(b"{}", "application/vnd.cncf.seccomp-profile.config.v1+json")
+profile = push_blob(
+    b'{"defaultAction":"SCMP_ACT_ALLOW","flags":[],"syscalls":['
+    b'{"names":["mkdir","mkdirat"],"action":"SCMP_ACT_ERRNO","errnoRet":1}]}',
+    "application/octet-stream",
+)
+manifest = json.dumps(
+    {
+        "schemaVersion": 2,
+        "mediaType": manifest_type,
+        "config": config,
+        "layers": [profile],
+    },
+    separators=(",", ":"),
+).encode()
+put(repository + "manifests/test", manifest, manifest_type)
+reference = "127.0.0.1:5000/seccomp-test@" + descriptor(manifest, manifest_type)["digest"]
+
+kubectl = ["kubectl", "--kubeconfig", kubeconfig]
+pod_names = ["oci-profile-control", "oci-profile-restricted"]
+subprocess.run(
+    kubectl + ["delete", "pod", *pod_names, "--ignore-not-found", "--wait=true"],
+    check=True,
+)
+
+profiles = {
+    "oci-profile-control": {"type": "RuntimeDefault"},
+    "oci-profile-restricted": {"type": "OCI", "oci": {"ref": reference}},
+}
+for name, seccomp_profile in profiles.items():
+    pod = {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": name},
+        "spec": {
+            "restartPolicy": "Never",
+            "securityContext": {"seccompProfile": seccomp_profile},
+            "containers": [{
+                "name": "work",
+                "image": workload_image,
+                "imagePullPolicy": "Never",
+                "command": ["sleep", "600"],
+            }],
+        },
+    }
+    subprocess.run(kubectl + ["apply", "-f", "-"], input=json.dumps(pod).encode(), check=True)
+    subprocess.run(
+        kubectl + ["wait", "--for=condition=Ready", "pod/" + name, "--timeout=100s"],
+        check=True,
+    )
+
+control = subprocess.run(kubectl + ["exec", "oci-profile-control", "--", "mkdir", "/tmp/seccomp-check"])
+restricted = subprocess.run(
+    kubectl + ["exec", "oci-profile-restricted", "--", "mkdir", "/tmp/seccomp-check"],
+    capture_output=True,
+)
+if control.returncode != 0:
+    raise SystemExit("RuntimeDefault control unexpectedly denied mkdir")
+if restricted.returncode == 0 or b"Operation not permitted" not in restricted.stderr:
+    raise SystemExit("OCI seccomp profile did not deny mkdir as expected")
+
+print("OCI profile reference:", reference)
+print("RuntimeDefault mkdir: allowed")
+print("OCI profile mkdir: denied with Operation not permitted")
+PY
+}
+
+status() {
+	require_commands docker kind
+	if kind get clusters | grep -Fxq "${cluster_name}"; then
+		echo "cluster: running (${cluster_name})"
+	else
+		echo "cluster: absent (${cluster_name})"
+	fi
+	if [[ $(docker inspect --format '{{.State.Running}}' "${registry_name}" 2>/dev/null || true) == true ]]; then
+		echo "registry: running (${registry_name})"
+	elif docker inspect "${registry_name}" >/dev/null 2>&1; then
+		echo "registry: stopped (${registry_name})"
+	else
+		echo "registry: absent (${registry_name})"
+	fi
+	echo "kubeconfig: ${kubeconfig}"
+}
+
+down() {
+	require_commands docker kind
+	if docker inspect "${registry_name}" >/dev/null 2>&1; then
+		docker rm --force "${registry_name}" >/dev/null
+	fi
+	kind delete cluster --name "${cluster_name}"
+	case "${work_dir}" in
+		/tmp/containerd-*) rm -rf -- "${work_dir}" ;;
+		*) echo "retaining non-default work directory ${work_dir}" ;;
+	esac
+	echo "cluster ${cluster_name} removed"
+}
+
+case ${command_name} in
+	up) up ;;
+	verify) verify ;;
+	status) status ;;
+	kubeconfig) echo "${kubeconfig}" ;;
+	down) down ;;
+	help | -h | --help) usage ;;
+	*)
+		echo "unknown command: ${command_name}" >&2
+		usage >&2
+		exit 1
+		;;
+esac
