@@ -158,6 +158,8 @@ type ContainerdConfig struct {
 
 // CniConfig contains toml config related to cni
 type CniConfig struct {
+	// GRPCNetworkSocket enables the experimental gRPC network POC when set.
+	GRPCNetworkSocket string `toml:"grpc_network_socket" json:"grpcNetworkSocket"`
 	// NetworkPluginBinDirs is the directories in which the binaries for the plugin is kept.
 	NetworkPluginBinDirs []string `toml:"bin_dirs" json:"binDirs"`
 	// NetworkPluginConfDir is the directory in which the admin places a CNI conf.

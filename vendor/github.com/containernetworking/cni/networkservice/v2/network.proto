@@ -1,0 +1,211 @@
+// Copyright 2026 CNI authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+syntax = "proto3";
+
+package cni.network.v2;
+
+option go_package = "github.com/containernetworking/cni/networkservice/v2;networkservice";
+
+service NetworkService {
+  rpc GetCapabilities(GetCapabilitiesRequest) returns (GetCapabilitiesResponse);
+  rpc GetStatus(StatusRequest) returns (StatusResponse);
+  rpc Add(AddRequest) returns (AddResponse);
+  rpc Del(DelRequest) returns (DelResponse);
+  rpc Check(CheckRequest) returns (CheckResponse);
+  rpc GC(GCRequest) returns (GCResponse);
+  rpc GetAttachment(GetAttachmentRequest) returns (GetAttachmentResponse);
+}
+
+message GetCapabilitiesRequest {}
+message GetCapabilitiesResponse {
+  repeated string supported_versions = 1;
+  repeated string capabilities = 2;
+}
+
+message StatusRequest {
+  // Identifies the requesting runtime; it is not an authentication credential.
+  string runtime_id = 1;
+}
+message StatusResponse {
+  bool ready = 1;
+  string reason = 2;
+  string message = 3;
+}
+
+message Attachment {
+  // Stable runtime scope; authorization is provided by the transport/deployment.
+  string runtime_id = 1;
+  // Corresponds to CNI_CONTAINERID.
+  string container_id = 2;
+  // Corresponds to CNI_IFNAME. Together with container_id, identifies a CNI attachment.
+  string interface_name = 3;
+}
+
+message Operation {
+  Attachment attachment = 1;
+  // Stable across retries of this operation.
+  string operation_id = 2;
+  // Monotonically increasing for each attachment.
+  uint64 revision = 3;
+}
+
+message Sandbox {
+  string id = 1;
+  string name = 2;
+  string namespace = 3;
+  string uid = 4;
+  string network_namespace_path = 5;
+  map<string, string> labels = 6;
+  map<string, string> annotations = 7;
+  DNSConfig dns = 8;
+  repeated PortMapping port_mappings = 9;
+  Bandwidth bandwidth = 10;
+  string cgroup_parent = 11;
+}
+
+message PortMapping {
+  string host_ip = 1;
+  uint32 host_port = 2;
+  uint32 container_port = 3;
+  PortProtocol protocol = 4;
+}
+
+enum PortProtocol {
+  PORT_PROTOCOL_UNSPECIFIED = 0;
+  PORT_PROTOCOL_TCP = 1;
+  PORT_PROTOCOL_UDP = 2;
+  PORT_PROTOCOL_SCTP = 3;
+}
+
+message Bandwidth {
+  uint64 ingress_bits_per_second = 1;
+  uint64 egress_bits_per_second = 2;
+}
+
+message NetworkConfig {
+  string cni_version = 1;
+  string network_name = 2;
+  // Identifies the format of config.
+  string config_type = 3;
+  // Configuration bytes in the format identified by config_type.
+  bytes config = 4;
+}
+
+message RuntimeConfig {
+  // Generic CNI arguments passed to plugins.
+  map<string, string> cni_args = 1;
+  // Each value is JSON-encoded to preserve CNI's arbitrary JSON values.
+  map<string, bytes> capability_args = 2;
+}
+
+message AddRequest {
+  Operation operation = 1;
+  Sandbox sandbox = 2;
+  NetworkConfig network = 3;
+  RuntimeConfig runtime = 4;
+}
+message AddResponse {
+  NetworkResult result = 1;
+}
+
+message DelRequest {
+  Operation operation = 1;
+  // Empty when the network namespace no longer exists.
+  string network_namespace_path = 2;
+  // May be empty when ADD failed before producing a result.
+  NetworkResult previous_result = 3;
+  Sandbox sandbox = 4;
+  NetworkConfig network = 5;
+  RuntimeConfig runtime = 6;
+}
+message DelResponse {}
+
+message CheckRequest {
+  Attachment attachment = 1;
+  Sandbox sandbox = 2;
+  NetworkConfig network = 3;
+  RuntimeConfig runtime = 4;
+  NetworkResult previous_result = 5;
+}
+message CheckResponse {}
+
+message GCRequest {
+  string runtime_id = 1;
+  repeated ValidAttachment valid_attachments = 2;
+}
+message ValidAttachment {
+  Attachment attachment = 1;
+  NetworkConfig network = 2;
+  RuntimeConfig runtime = 3;
+}
+message GCResponse {}
+
+message GetAttachmentRequest {
+  Attachment attachment = 1;
+}
+message GetAttachmentResponse {
+  AttachmentState state = 1;
+  uint64 revision = 2;
+  NetworkResult result = 3;
+  string reason = 4;
+}
+enum AttachmentState {
+  ATTACHMENT_STATE_UNSPECIFIED = 0;
+  ATTACHMENT_STATE_ADD_PENDING = 1;
+  ATTACHMENT_STATE_READY = 2;
+  ATTACHMENT_STATE_DEL_PENDING = 3;
+  ATTACHMENT_STATE_DELETED = 4;
+  ATTACHMENT_STATE_UNKNOWN = 5;
+}
+
+message NetworkResult {
+  repeated NetworkInterface interfaces = 1;
+  repeated IPAddress addresses = 2;
+  repeated Route routes = 3;
+  DNSConfig dns = 4;
+  repeated DeviceRequirement devices = 5;
+}
+message NetworkInterface {
+  string name = 1;
+  string mac_address = 2;
+  uint32 mtu = 3;
+}
+message IPAddress {
+  string interface_name = 1;
+  string cidr = 2;
+  string gateway = 3;
+}
+message Route {
+  string destination_cidr = 1;
+  string gateway = 2;
+  string interface_name = 3;
+}
+message DNSConfig {
+  repeated string servers = 1;
+  repeated string search_domains = 2;
+  repeated string options = 3;
+}
+
+message DeviceRequirement {
+  repeated string cdi_devices = 1;
+  oneof target {
+    ContainerNames container_names = 2;
+    // Must be explicitly true to target all containers in the sandbox.
+    bool all_containers = 3;
+  }
+}
+message ContainerNames {
+  repeated string names = 1;
+}

@@ -115,7 +115,7 @@ func (c *criService) stopPodSandbox(ctx context.Context, sandbox sandboxstore.Sa
 			sandbox.NetNSPath = ""
 		}
 		if err := c.teardownPodNetwork(ctx, sandbox); err != nil {
-			if sandbox.CNIResult != nil {
+			if sandbox.CNIResult != nil || c.grpcNetwork != nil || sandbox.NetworkBackend != "" {
 				return fmt.Errorf("failed to destroy network for sandbox %q: %w", id, err)
 			}
 			log.G(ctx).WithError(err).Warnf("failed to destroy network for sandbox %q; and ignoring because the sandbox network setup result is nil indicating the network setup never completed", id)
@@ -155,6 +155,25 @@ func (c *criService) teardownPodNetwork(ctx context.Context, sandbox sandboxstor
 	if isNetworkIsolated(sandbox.Config) {
 		log.G(ctx).WithField("podsandboxid", sandbox.ID).Debugf("skipping cni teardown for network-isolated sandbox")
 		return nil
+	}
+	if sandbox.NetworkBackend == "grpc-v2-poc" {
+		if c.grpcNetwork == nil {
+			return errors.New("cannot clean up gRPC network POC sandbox without its configured backend")
+		}
+		netStart := time.Now()
+		err := c.grpcNetwork.Remove(ctx, sandbox.ID, sandbox.NetNSPath, sandbox.GRPCNetworkResult)
+		networkPluginOperations.WithValues(networkTearDownOp).Inc()
+		networkPluginOperationsLatency.WithValues(networkTearDownOp).UpdateSince(netStart)
+		if err != nil {
+			networkPluginOperationsErrors.WithValues(networkTearDownOp).Inc()
+		}
+		return err
+	}
+	if sandbox.NetworkBackend != "" {
+		return fmt.Errorf("unknown sandbox network backend %q", sandbox.NetworkBackend)
+	}
+	if c.grpcNetwork != nil {
+		return errors.New("cannot clean up CNI sandbox using the gRPC network POC backend")
 	}
 	netPlugin := c.getNetworkPlugin(sandbox.RuntimeHandler)
 	if netPlugin == nil {

@@ -67,6 +67,11 @@ func (c *criService) UpdateRuntimeConfig(ctx context.Context, r *runtime.UpdateR
 		return nil, fmt.Errorf("get routes: %w", err)
 	}
 
+	if c.grpcNetwork != nil {
+		log.G(ctx).Debug("gRPC network POC does not use kubelet pod CIDRs")
+		return &runtime.UpdateRuntimeConfigResponse{}, nil
+	}
+
 	confTemplate := c.config.NetworkPluginConfTemplate
 	if confTemplate == "" {
 		log.G(ctx).Info("No cni config template is specified, wait for other system components to drop the config.")

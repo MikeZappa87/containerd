@@ -23,6 +23,7 @@ import (
 	"github.com/opencontainers/selinux/go-selinux"
 	"tags.cncf.io/container-device-interface/pkg/cdi"
 
+	"github.com/containerd/containerd/v2/internal/cri/server/networkpoc"
 	"github.com/containerd/containerd/v2/pkg/cap"
 	"github.com/containerd/containerd/v2/pkg/kernelversion"
 	"github.com/containerd/go-cni"
@@ -58,12 +59,13 @@ func (c *criService) initPlatform() (err error) {
 		selinux.SetDisabled()
 	}
 
-	pluginDirs := map[string]string{
-		defaultNetworkPlugin: c.config.NetworkPluginConfDir,
-	}
-	for name, conf := range c.config.Runtimes {
-		if conf.NetworkPluginConfDir != "" {
-			pluginDirs[name] = conf.NetworkPluginConfDir
+	pluginDirs := make(map[string]string)
+	if c.config.GRPCNetworkSocket == "" {
+		pluginDirs[defaultNetworkPlugin] = c.config.NetworkPluginConfDir
+		for name, conf := range c.config.Runtimes {
+			if conf.NetworkPluginConfDir != "" {
+				pluginDirs[name] = conf.NetworkPluginConfDir
+			}
 		}
 	}
 
@@ -74,6 +76,12 @@ func (c *criService) initPlatform() (err error) {
 	}
 
 	c.netPlugin = make(map[string]cni.CNI)
+	if c.config.GRPCNetworkSocket != "" {
+		c.grpcNetwork, err = networkpoc.NewClient(c.config.GRPCNetworkSocket)
+		if err != nil {
+			return fmt.Errorf("initialize gRPC network POC: %w", err)
+		}
+	}
 	for name, dir := range pluginDirs {
 		max := c.config.NetworkPluginMaxConfNum
 		if name != defaultNetworkPlugin {

@@ -166,3 +166,5 @@ require (
 )
 
 replace github.com/containerd/containerd/api => ./api
+
+replace github.com/containernetworking/cni => github.com/MikeZappa87/cni v1.1.3-0.20261223050942-e107900f9e50

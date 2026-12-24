@@ -17,6 +17,7 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/containerd/go-cni"
@@ -28,6 +29,9 @@ const windowsNetworkAttachCount = 1
 
 // initPlatform handles windows specific initialization for the CRI service.
 func (c *criService) initPlatform() error {
+	if c.config.GRPCNetworkSocket != "" {
+		return errors.New("gRPC network POC is supported only on Linux")
+	}
 	pluginDirs := map[string]string{
 		defaultNetworkPlugin: c.config.NetworkPluginConfDir,
 	}

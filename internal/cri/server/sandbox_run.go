@@ -187,6 +187,9 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 		},
 	)
 	sandbox.Sandboxer = ociRuntime.Sandboxer
+	if c.grpcNetwork != nil {
+		sandbox.NetworkBackend = "grpc-v2-poc"
+	}
 
 	if err := sandboxInfo.AddExtension(sandboxstore.MetadataKey, &sandbox.Metadata); err != nil {
 		return nil, fmt.Errorf("unable to update extensions for sandbox %q: %w", id, err)
@@ -287,7 +290,7 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 					log.G(ctx).WithError(cleanupErr).Errorf("Failed to destroy network for sandbox %q", id)
 
 					// ignoring failed to destroy networks when we failed to setup networks
-					if sandbox.CNIResult == nil {
+					if sandbox.CNIResult == nil && c.grpcNetwork == nil {
 						cleanupErr = nil
 					}
 				}
@@ -566,6 +569,36 @@ func (c *criService) setupPodNetwork(ctx context.Context, sandbox *sandboxstore.
 		if err := c.bringUpLoopback(path); err != nil {
 			return fmt.Errorf("unable to set lo to up: %w", err)
 		}
+		return nil
+	}
+	if c.grpcNetwork != nil {
+		if len(config.GetPortMappings()) != 0 {
+			return errors.New("gRPC network POC does not support port mappings")
+		}
+		bandwidth, err := toCNIBandWidth(config.GetAnnotations())
+		if err != nil {
+			return fmt.Errorf("invalid bandwidth annotation: %w", err)
+		}
+		if bandwidth != nil {
+			return errors.New("gRPC network POC does not support bandwidth limits")
+		}
+		if err := c.bringUpLoopback(path); err != nil {
+			return fmt.Errorf("unable to set lo to up: %w", err)
+		}
+		netStart := time.Now()
+		ip, result, err := c.grpcNetwork.Setup(ctx, id, path)
+		sandbox.GRPCNetworkResult = result
+		networkPluginOperations.WithValues(networkSetUpOp).Inc()
+		networkPluginOperationsLatency.WithValues(networkSetUpOp).UpdateSince(netStart)
+		if err != nil {
+			networkPluginOperationsErrors.WithValues(networkSetUpOp).Inc()
+			return err
+		}
+		sandbox.IP = ip.String()
+		sandbox.CNIResult = &cni.Result{Interfaces: map[string]*cni.Config{
+			defaultIfName: {IPConfigs: []*cni.IPConfig{{IP: ip}}},
+		}}
+		span.SetAttributes(tracing.Attribute("sandbox.ip", sandbox.IP))
 		return nil
 	}
 	if netPlugin == nil {

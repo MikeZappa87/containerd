@@ -22,6 +22,7 @@ import (
 
 	cni "github.com/containerd/go-cni"
 	"github.com/containerd/typeurl/v2"
+	networkservice "github.com/containernetworking/cni/networkservice/v2"
 	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
 )
 
@@ -84,6 +85,10 @@ type Metadata struct {
 	RuntimeHandler string
 	// CNIresult resulting configuration for attached network namespace interfaces
 	CNIResult *cni.Result
+	// NetworkBackend identifies the experimental network backend, if used.
+	NetworkBackend string `json:",omitempty"`
+	// GRPCNetworkResult is retained for retrying the experimental network service DEL.
+	GRPCNetworkResult *networkservice.Result `json:",omitempty"`
 	// ProcessLabel is the SELinux process label for the container
 	ProcessLabel string
 }

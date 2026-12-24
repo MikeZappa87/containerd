@@ -18,16 +18,26 @@ package sandbox
 
 import (
 	"encoding/json"
+	"net/netip"
 	"testing"
 
+	networkservice "github.com/containernetworking/cni/networkservice/v2"
 	assertlib "github.com/stretchr/testify/assert"
 	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
 )
 
 func TestMetadataMarshalUnmarshal(t *testing.T) {
 	meta := &Metadata{
-		ID:   "test-id",
-		Name: "test-name",
+		ID:             "test-id",
+		Name:           "test-name",
+		NetworkBackend: "grpc-v2-poc",
+		GRPCNetworkResult: &networkservice.Result{
+			Interfaces: []networkservice.InterfaceInfo{{Name: "eth0"}},
+			Addresses: []networkservice.AddressInfo{{
+				InterfaceName: "eth0",
+				CIDR:          netip.MustParsePrefix("198.18.1.2/30"),
+			}},
+		},
 		Config: &runtime.PodSandboxConfig{
 			Metadata: &runtime.PodSandboxMetadata{
 				Name:      "test-name",

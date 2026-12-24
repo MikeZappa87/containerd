@@ -34,6 +34,8 @@ import (
 	"github.com/containerd/containerd/v2/core/leases"
 	"github.com/containerd/containerd/v2/internal/cri/annotations"
 	criconfig "github.com/containerd/containerd/v2/internal/cri/config"
+	"github.com/containerd/containerd/v2/internal/cri/server/networkpoc"
+	sandboxstore "github.com/containerd/containerd/v2/internal/cri/store/sandbox"
 )
 
 func TestToCNIPortMappings(t *testing.T) {
@@ -319,6 +321,29 @@ func TestRunPodSandboxNetworkIsolation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGRPCNetworkRejectsUnsupportedSetup(t *testing.T) {
+	client, err := networkpoc.NewClient("/tmp/network-poc-test.sock")
+	require.NoError(t, err)
+	c := &criService{grpcNetwork: client}
+	sandbox := sandboxstore.Sandbox{Metadata: sandboxstore.Metadata{
+		Config: &runtime.PodSandboxConfig{PortMappings: []*runtime.PortMapping{{HostPort: 8080}}},
+	}}
+	require.ErrorContains(t, c.setupPodNetwork(context.Background(), &sandbox), "does not support port mappings")
+}
+
+func TestGRPCNetworkRejectsBackendSwitchDuringCleanup(t *testing.T) {
+	client, err := networkpoc.NewClient("/tmp/network-poc-test.sock")
+	require.NoError(t, err)
+	sandbox := sandboxstore.Sandbox{Metadata: sandboxstore.Metadata{Config: &runtime.PodSandboxConfig{}}}
+	c := &criService{grpcNetwork: client}
+	require.ErrorContains(t, c.teardownPodNetwork(context.Background(), sandbox), "cannot clean up CNI sandbox")
+	sandbox.NetworkBackend = "grpc-poc"
+	require.ErrorContains(t, c.teardownPodNetwork(context.Background(), sandbox), "unknown sandbox network backend")
+	c.grpcNetwork = nil
+	sandbox.NetworkBackend = "grpc-v2-poc"
+	require.ErrorContains(t, c.teardownPodNetwork(context.Background(), sandbox), "without its configured backend")
 }
 
 type fakeLeasesManager struct {

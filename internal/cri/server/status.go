@@ -47,7 +47,13 @@ func (c *criService) Status(ctx context.Context, r *runtime.StatusRequest) (*run
 	}
 	netPlugin := c.netPlugin[defaultNetworkPlugin]
 	// Check the status of the cni initialization
-	if netPlugin != nil {
+	if c.grpcNetwork != nil {
+		if err := c.grpcNetwork.Status(ctx); err != nil {
+			networkCondition.Status = false
+			networkCondition.Reason = networkNotReadyReason
+			networkCondition.Message = fmt.Sprintf("Network plugin returns error: %v", err)
+		}
+	} else if netPlugin != nil {
 		if err := netPlugin.Status(); err != nil {
 			networkCondition.Status = false
 			networkCondition.Reason = networkNotReadyReason

@@ -18,6 +18,9 @@ package server
 
 import (
 	"context"
+	"net"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"unsafe"
@@ -25,9 +28,14 @@ import (
 	"github.com/containerd/containerd/api/services/introspection/v1"
 	containerd "github.com/containerd/containerd/v2/client"
 	coreintrospection "github.com/containerd/containerd/v2/core/introspection"
+	networkservice "github.com/containernetworking/cni/networkservice/v2"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
+
+	"github.com/containerd/containerd/v2/internal/cri/server/networkpoc"
 )
 
 func TestRuntimeConditionContainerdHasNoDeprecationWarnings(t *testing.T) {
@@ -99,6 +107,62 @@ func newStatusTestCRIService() *criService {
 		client:          newFakeContainerdClient(),
 		runtimeHandlers: make(map[string]*runtime.RuntimeHandler),
 	}
+}
+
+type readyNetworkService struct {
+	networkservice.UnimplementedNetworkServiceServer
+	ready bool
+}
+
+func (s *readyNetworkService) GetStatus(context.Context, *networkservice.StatusRequest) (*networkservice.StatusResponse, error) {
+	return &networkservice.StatusResponse{Ready: s.ready, Reason: "test"}, nil
+}
+
+func TestGRPCNetworkReadiness(t *testing.T) {
+	dir, err := os.MkdirTemp("", "network-poc-status-")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, os.Remove(dir)) })
+	socket := filepath.Join(dir, "network.sock")
+	listener, err := net.Listen("unix", socket)
+	require.NoError(t, err)
+	grpcServer := grpc.NewServer()
+	networkservice.RegisterNetworkServiceServer(grpcServer, &readyNetworkService{ready: true})
+	go grpcServer.Serve(listener)
+	t.Cleanup(grpcServer.Stop)
+
+	c := newStatusTestCRIService()
+	c.grpcNetwork, err = networkpoc.NewClient(socket)
+	require.NoError(t, err)
+	response, err := c.Status(context.Background(), &runtime.StatusRequest{})
+	require.NoError(t, err)
+	require.True(t, response.Status.Conditions[1].Status)
+
+	grpcServer.Stop()
+	response, err = c.Status(context.Background(), &runtime.StatusRequest{})
+	require.NoError(t, err)
+	require.False(t, response.Status.Conditions[1].Status)
+	require.Equal(t, networkNotReadyReason, response.Status.Conditions[1].Reason)
+}
+
+func TestGRPCNetworkNotReadyResponse(t *testing.T) {
+	dir, err := os.MkdirTemp("", "network-poc-status-")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, os.Remove(dir)) })
+	socket := filepath.Join(dir, "network.sock")
+	listener, err := net.Listen("unix", socket)
+	require.NoError(t, err)
+	grpcServer := grpc.NewServer()
+	networkservice.RegisterNetworkServiceServer(grpcServer, &readyNetworkService{})
+	go grpcServer.Serve(listener)
+	t.Cleanup(grpcServer.Stop)
+
+	c := newStatusTestCRIService()
+	c.grpcNetwork, err = networkpoc.NewClient(socket)
+	require.NoError(t, err)
+	response, err := c.Status(context.Background(), &runtime.StatusRequest{})
+	require.NoError(t, err)
+	require.False(t, response.Status.Conditions[1].Status)
+	require.Contains(t, response.Status.Conditions[1].Message, "not ready")
 }
 
 // TestStatusRuntimeHandlersOrdering checks that the runtime handlers
