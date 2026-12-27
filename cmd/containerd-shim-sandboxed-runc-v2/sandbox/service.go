@@ -21,6 +21,7 @@ package sandbox
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strconv"
 	"sync"
 	"time"
@@ -102,6 +103,10 @@ type instance struct {
 	// released is set once the init container, the pins and the files are
 	// gone; a stopped sandbox may still hold them if releasing failed.
 	released bool
+
+	// Per-instance acknowledgments for verbose status.
+	extensionInfo    map[string]string
+	releaseExtension func(context.Context) error
 }
 
 var _ api.TTRPCSandboxService = (*Service)(nil)
@@ -189,6 +194,9 @@ func (s *Service) CreateSandbox(ctx context.Context, r *api.CreateSandboxRequest
 		init:        p,
 		done:        make(chan struct{}),
 	}
+	if err := prepareExtensions(ctx, inst, r); err != nil {
+		return nil, errgrpc.ToGRPCf(err, "prepare sandbox extensions")
+	}
 	s.sandbox = inst
 	if p != nil {
 		// The watcher outlives this request: it keeps the namespace and
@@ -274,6 +282,12 @@ func (s *Service) StopSandbox(ctx context.Context, r *api.StopSandboxRequest) (*
 // its init. A release that failed is retried by the next stop. The caller
 // holds s.mu.
 func (s *Service) stop(ctx context.Context, inst *instance) error {
+	if inst.releaseExtension != nil {
+		if err := inst.releaseExtension(ctx); err != nil {
+			return fmt.Errorf("release sandbox extensions: %w", err)
+		}
+		inst.releaseExtension = nil
+	}
 	if !inst.stopped {
 		exitedAt := time.Now()
 		if inst.init != nil {
@@ -348,7 +362,8 @@ func (s *Service) SandboxStatus(ctx context.Context, r *api.SandboxStatusRequest
 		if inst.init != nil {
 			initPid = strconv.Itoa(inst.init.pid)
 		}
-		resp.Info = make(map[string]string, 5)
+		resp.Info = make(map[string]string, 5+len(inst.extensionInfo))
+		maps.Copy(resp.Info, inst.extensionInfo)
 		for _, kv := range [][2]string{
 			{BinaryName + "/netns", inst.cfg.NetNSPath},
 			{BinaryName + "/ipcns", inst.pins.IPC},
