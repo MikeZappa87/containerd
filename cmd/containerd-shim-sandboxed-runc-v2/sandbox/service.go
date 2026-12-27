@@ -20,7 +20,9 @@ package sandbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"sync"
 	"time"
@@ -69,15 +71,38 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			return NewService(ss.(shutdown.Service)), nil
+			svc := NewService(ss.(shutdown.Service))
+			hook, err := ic.GetByID(plugins.InternalPlugin, "sandbox-lifecycle")
+			if errors.Is(err, plugin.ErrPluginNotFound) {
+				return svc, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			var ok bool
+			svc.lifecycle, ok = hook.(sandboxLifecycle)
+			if !ok {
+				return nil, fmt.Errorf("invalid sandbox lifecycle plugin %T", hook)
+			}
+			return svc, nil
 		},
 	})
+}
+
+// sandboxLifecycle is an optional in-process shim plugin. PrepareSandbox runs
+// after namespace setup and before publication. Its result is included in
+// verbose status. ReleaseSandbox must tolerate partial setup and retries.
+// Both calls run under the service lock and must not call back into the shim.
+type sandboxLifecycle interface {
+	PrepareSandbox(context.Context, *api.CreateSandboxRequest) (map[string]string, error)
+	ReleaseSandbox(context.Context, string) error
 }
 
 // Service implements the sandbox ttrpc service. containerd starts one shim per
 // sandbox, so a Service hosts at most one.
 type Service struct {
-	shutdown shutdown.Service
+	shutdown  shutdown.Service
+	lifecycle sandboxLifecycle
 
 	mu      sync.Mutex
 	sandbox *instance
@@ -102,6 +127,10 @@ type instance struct {
 	// released is set once the init container, the pins and the files are
 	// gone; a stopped sandbox may still hold them if releasing failed.
 	released bool
+
+	// Per-instance acknowledgments for verbose status.
+	extensionInfo    map[string]string
+	releaseExtension func(context.Context) error
 }
 
 var _ api.TTRPCSandboxService = (*Service)(nil)
@@ -128,6 +157,21 @@ func (s *Service) findSandbox(id string) (*instance, error) {
 		return nil, fmt.Errorf("sandbox %q: %w", id, errdefs.ErrNotFound)
 	}
 	return s.sandbox, nil
+}
+
+func (s *Service) prepareExtensions(ctx context.Context, inst *instance, r *api.CreateSandboxRequest) error {
+	if s.lifecycle == nil {
+		return nil
+	}
+	info, err := s.lifecycle.PrepareSandbox(ctx, r)
+	if err != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), initStopTimeout)
+		defer cancel()
+		return errors.Join(err, s.lifecycle.ReleaseSandbox(cleanup, inst.cfg.ID))
+	}
+	inst.extensionInfo = maps.Clone(info)
+	inst.releaseExtension = func(ctx context.Context) error { return s.lifecycle.ReleaseSandbox(ctx, inst.cfg.ID) }
+	return nil
 }
 
 // CreateSandbox sets the pod up: namespaces, hostname, sysctls and shared
@@ -188,6 +232,9 @@ func (s *Service) CreateSandbox(ctx context.Context, r *api.CreateSandboxRequest
 		createdAt:   time.Now(),
 		init:        p,
 		done:        make(chan struct{}),
+	}
+	if err := s.prepareExtensions(ctx, inst, r); err != nil {
+		return nil, errgrpc.ToGRPCf(err, "prepare sandbox extensions")
 	}
 	s.sandbox = inst
 	if p != nil {
@@ -274,6 +321,12 @@ func (s *Service) StopSandbox(ctx context.Context, r *api.StopSandboxRequest) (*
 // its init. A release that failed is retried by the next stop. The caller
 // holds s.mu.
 func (s *Service) stop(ctx context.Context, inst *instance) error {
+	if inst.releaseExtension != nil {
+		if err := inst.releaseExtension(ctx); err != nil {
+			return fmt.Errorf("release sandbox extensions: %w", err)
+		}
+		inst.releaseExtension = nil
+	}
 	if !inst.stopped {
 		exitedAt := time.Now()
 		if inst.init != nil {
@@ -348,7 +401,8 @@ func (s *Service) SandboxStatus(ctx context.Context, r *api.SandboxStatusRequest
 		if inst.init != nil {
 			initPid = strconv.Itoa(inst.init.pid)
 		}
-		resp.Info = make(map[string]string, 5)
+		resp.Info = make(map[string]string, 5+len(inst.extensionInfo))
+		maps.Copy(resp.Info, inst.extensionInfo)
 		for _, kv := range [][2]string{
 			{BinaryName + "/netns", inst.cfg.NetNSPath},
 			{BinaryName + "/ipcns", inst.pins.IPC},
