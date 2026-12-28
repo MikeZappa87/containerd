@@ -26390,6 +26390,744 @@ file: {
   }
 }
 file: {
+  name: "types/network.proto"
+  package: "containerd.types"
+  message_type: {
+    name: "SandboxNetwork"
+    field: {
+      name: "primary_ip"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      json_name: "primaryIp"
+    }
+    field: {
+      name: "additional_ips"
+      number: 2
+      label: LABEL_REPEATED
+      type: TYPE_STRING
+      json_name: "additionalIps"
+    }
+  }
+  options: {
+    go_package: "github.com/containerd/containerd/api/types;types"
+  }
+  source_code_info: {
+    location: {
+      span: 16
+      span: 0
+      span: 28
+      span: 1
+    }
+    location: {
+      path: 12
+      span: 16
+      span: 0
+      span: 18
+      leading_detached_comments: "\nCopyright The containerd Authors.\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\nhttp://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.\n"
+    }
+    location: {
+      path: 2
+      span: 18
+      span: 0
+      span: 25
+    }
+    location: {
+      path: 8
+      span: 20
+      span: 0
+      span: 71
+    }
+    location: {
+      path: 8
+      path: 11
+      span: 20
+      span: 0
+      span: 71
+    }
+    location: {
+      path: 4
+      path: 0
+      span: 25
+      span: 0
+      span: 28
+      span: 1
+      leading_comments: " SandboxNetwork reports successful network preparation. An empty message\n is valid for an isolated sandbox without reportable Pod addresses.\n Secondary interface addresses are not automatically Pod addresses.\n"
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 1
+      span: 25
+      span: 8
+      span: 22
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      span: 26
+      span: 2
+      span: 24
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 5
+      span: 26
+      span: 2
+      span: 8
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 1
+      span: 26
+      span: 9
+      span: 19
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 3
+      span: 26
+      span: 22
+      span: 23
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      span: 27
+      span: 2
+      span: 37
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      path: 4
+      span: 27
+      span: 2
+      span: 10
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      path: 5
+      span: 27
+      span: 11
+      span: 17
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      path: 1
+      span: 27
+      span: 18
+      span: 32
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      path: 3
+      span: 27
+      span: 35
+      span: 36
+    }
+  }
+  syntax: "proto3"
+  buf_extension: {
+    is_import: false
+    module_info: {
+      name: {
+        remote: "buf.build"
+        owner: "containerd"
+        repository: "api-dev"
+      }
+    }
+    is_syntax_unspecified: false
+  }
+}
+file: {
+  name: "runtime/sandbox/provider/v1/provider.proto"
+  package: "containerd.runtime.sandbox.provider.v1"
+  dependency: "types/network.proto"
+  message_type: {
+    name: "PrepareSandboxRequest"
+    field: {
+      name: "sandbox_id"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      json_name: "sandboxId"
+    }
+    field: {
+      name: "netns_path"
+      number: 2
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      json_name: "netnsPath"
+    }
+    field: {
+      name: "annotations"
+      number: 3
+      label: LABEL_REPEATED
+      type: TYPE_MESSAGE
+      type_name: ".containerd.runtime.sandbox.provider.v1.PrepareSandboxRequest.AnnotationsEntry"
+      json_name: "annotations"
+    }
+    nested_type: {
+      name: "AnnotationsEntry"
+      field: {
+        name: "key"
+        number: 1
+        label: LABEL_OPTIONAL
+        type: TYPE_STRING
+        json_name: "key"
+      }
+      field: {
+        name: "value"
+        number: 2
+        label: LABEL_OPTIONAL
+        type: TYPE_STRING
+        json_name: "value"
+      }
+      options: {
+        map_entry: true
+      }
+    }
+  }
+  message_type: {
+    name: "PrepareSandboxResponse"
+    field: {
+      name: "network"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_MESSAGE
+      type_name: ".containerd.types.SandboxNetwork"
+      json_name: "network"
+    }
+  }
+  message_type: {
+    name: "ReleaseSandboxRequest"
+    field: {
+      name: "sandbox_id"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      json_name: "sandboxId"
+    }
+  }
+  message_type: {
+    name: "ReleaseSandboxResponse"
+  }
+  message_type: {
+    name: "ProviderConfig"
+    field: {
+      name: "socket_path"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      json_name: "socketPath"
+    }
+  }
+  service: {
+    name: "SandboxProvider"
+    method: {
+      name: "PrepareSandbox"
+      input_type: ".containerd.runtime.sandbox.provider.v1.PrepareSandboxRequest"
+      output_type: ".containerd.runtime.sandbox.provider.v1.PrepareSandboxResponse"
+    }
+    method: {
+      name: "ReleaseSandbox"
+      input_type: ".containerd.runtime.sandbox.provider.v1.ReleaseSandboxRequest"
+      output_type: ".containerd.runtime.sandbox.provider.v1.ReleaseSandboxResponse"
+    }
+  }
+  options: {
+    go_package: "github.com/containerd/containerd/api/runtime/sandbox/provider/v1;provider"
+  }
+  source_code_info: {
+    location: {
+      span: 16
+      span: 0
+      span: 51
+      span: 1
+    }
+    location: {
+      path: 12
+      span: 16
+      span: 0
+      span: 18
+      leading_detached_comments: "\nCopyright The containerd Authors.\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\nhttp://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.\n"
+    }
+    location: {
+      path: 2
+      span: 18
+      span: 0
+      span: 47
+    }
+    location: {
+      path: 3
+      path: 0
+      span: 20
+      span: 0
+      span: 29
+    }
+    location: {
+      path: 8
+      span: 22
+      span: 0
+      span: 96
+    }
+    location: {
+      path: 8
+      path: 11
+      span: 22
+      span: 0
+      span: 96
+    }
+    location: {
+      path: 6
+      path: 0
+      span: 26
+      span: 0
+      span: 29
+      span: 1
+      leading_comments: " SandboxProvider runs on an operator-controlled local socket. Implementations\n must serialize operations per sandbox and tolerate partial setup and retries.\n"
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 1
+      span: 26
+      span: 8
+      span: 23
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 0
+      span: 27
+      span: 2
+      span: 77
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 0
+      path: 1
+      span: 27
+      span: 6
+      span: 20
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 0
+      path: 2
+      span: 27
+      span: 21
+      span: 42
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 0
+      path: 3
+      span: 27
+      span: 53
+      span: 75
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 1
+      span: 28
+      span: 2
+      span: 77
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 1
+      path: 1
+      span: 28
+      span: 6
+      span: 20
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 1
+      path: 2
+      span: 28
+      span: 21
+      span: 42
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 1
+      path: 3
+      span: 28
+      span: 53
+      span: 75
+    }
+    location: {
+      path: 4
+      path: 0
+      span: 31
+      span: 0
+      span: 35
+      span: 1
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 1
+      span: 31
+      span: 8
+      span: 29
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      span: 32
+      span: 2
+      span: 24
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 5
+      span: 32
+      span: 2
+      span: 8
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 1
+      span: 32
+      span: 9
+      span: 19
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 3
+      span: 32
+      span: 22
+      span: 23
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      span: 33
+      span: 2
+      span: 24
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      path: 5
+      span: 33
+      span: 2
+      span: 8
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      path: 1
+      span: 33
+      span: 9
+      span: 19
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 1
+      path: 3
+      span: 33
+      span: 22
+      span: 23
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 2
+      span: 34
+      span: 2
+      span: 38
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 2
+      path: 6
+      span: 34
+      span: 2
+      span: 21
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 2
+      path: 1
+      span: 34
+      span: 22
+      span: 33
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 2
+      path: 3
+      span: 34
+      span: 36
+      span: 37
+    }
+    location: {
+      path: 4
+      path: 1
+      span: 37
+      span: 0
+      span: 40
+      span: 1
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 1
+      span: 37
+      span: 8
+      span: 30
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 2
+      path: 0
+      span: 39
+      span: 2
+      span: 46
+      leading_comments: " Required on success, including when no IP addresses are reported.\n"
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 2
+      path: 0
+      path: 6
+      span: 39
+      span: 2
+      span: 33
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 2
+      path: 0
+      path: 1
+      span: 39
+      span: 34
+      span: 41
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 2
+      path: 0
+      path: 3
+      span: 39
+      span: 44
+      span: 45
+    }
+    location: {
+      path: 4
+      path: 2
+      span: 42
+      span: 0
+      span: 44
+      span: 1
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 1
+      span: 42
+      span: 8
+      span: 29
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 2
+      path: 0
+      span: 43
+      span: 2
+      span: 24
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 2
+      path: 0
+      path: 5
+      span: 43
+      span: 2
+      span: 8
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 2
+      path: 0
+      path: 1
+      span: 43
+      span: 9
+      span: 19
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 2
+      path: 0
+      path: 3
+      span: 43
+      span: 22
+      span: 23
+    }
+    location: {
+      path: 4
+      path: 3
+      span: 46
+      span: 0
+      span: 33
+    }
+    location: {
+      path: 4
+      path: 3
+      path: 1
+      span: 46
+      span: 8
+      span: 30
+    }
+    location: {
+      path: 4
+      path: 4
+      span: 49
+      span: 0
+      span: 51
+      span: 1
+      leading_comments: " ProviderConfig is a sandbox extension supplied by the runtime handler.\n"
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 1
+      span: 49
+      span: 8
+      span: 22
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 2
+      path: 0
+      span: 50
+      span: 2
+      span: 25
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 2
+      path: 0
+      path: 5
+      span: 50
+      span: 2
+      span: 8
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 2
+      path: 0
+      path: 1
+      span: 50
+      span: 9
+      span: 20
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 2
+      path: 0
+      path: 3
+      span: 50
+      span: 23
+      span: 24
+    }
+  }
+  syntax: "proto3"
+  buf_extension: {
+    is_import: false
+    module_info: {
+      name: {
+        remote: "buf.build"
+        owner: "containerd"
+        repository: "api-dev"
+      }
+    }
+    is_syntax_unspecified: false
+  }
+}
+file: {
   name: "types/metrics.proto"
   package: "containerd.types"
   dependency: "google/protobuf/any.proto"
@@ -26936,6 +27674,7 @@ file: {
   dependency: "google/protobuf/any.proto"
   dependency: "google/protobuf/timestamp.proto"
   dependency: "types/mount.proto"
+  dependency: "types/network.proto"
   message_type: {
     name: "Sandbox"
     field: {
@@ -27321,6 +28060,14 @@ file: {
       type_name: ".containerd.types.LinuxNamespace"
       json_name: "linuxNamespaces"
     }
+    field: {
+      name: "network"
+      number: 3
+      label: LABEL_OPTIONAL
+      type: TYPE_MESSAGE
+      type_name: ".containerd.types.SandboxNetwork"
+      json_name: "network"
+    }
   }
   message_type: {
     name: "RuncSandboxConfig"
@@ -27406,7 +28153,7 @@ file: {
     location: {
       span: 16
       span: 0
-      span: 211
+      span: 214
       span: 1
     }
     location: {
@@ -27444,24 +28191,31 @@ file: {
       span: 27
     }
     location: {
+      path: 3
+      path: 3
+      span: 23
+      span: 0
+      span: 29
+    }
+    location: {
       path: 8
-      span: 24
+      span: 25
       span: 0
       span: 71
     }
     location: {
       path: 8
       path: 11
-      span: 24
+      span: 25
       span: 0
       span: 71
     }
     location: {
       path: 4
       path: 0
-      span: 28
+      span: 29
       span: 0
-      span: 58
+      span: 59
       span: 1
       leading_comments: " Sandbox represents a sandbox metadata object that keeps all info required by controller to\n work with a particular instance.\n"
     }
@@ -27469,7 +28223,7 @@ file: {
       path: 4
       path: 0
       path: 1
-      span: 28
+      span: 29
       span: 8
       span: 15
     }
@@ -27478,7 +28232,7 @@ file: {
       path: 0
       path: 2
       path: 0
-      span: 30
+      span: 31
       span: 2
       span: 24
       leading_comments: " SandboxID is a unique instance identifier within namespace\n"
@@ -27489,7 +28243,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 30
+      span: 31
       span: 2
       span: 8
     }
@@ -27499,7 +28253,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 30
+      span: 31
       span: 9
       span: 19
     }
@@ -27509,7 +28263,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 30
+      span: 31
       span: 22
       span: 23
     }
@@ -27518,9 +28272,9 @@ file: {
       path: 0
       path: 3
       path: 0
-      span: 31
+      span: 32
       span: 2
-      span: 37
+      span: 38
       span: 3
     }
     location: {
@@ -27529,7 +28283,7 @@ file: {
       path: 3
       path: 0
       path: 1
-      span: 31
+      span: 32
       span: 10
       span: 17
     }
@@ -27540,7 +28294,7 @@ file: {
       path: 0
       path: 2
       path: 0
-      span: 33
+      span: 34
       span: 4
       span: 20
       leading_comments: " Name is the name of the runtime.\n"
@@ -27553,7 +28307,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 33
+      span: 34
       span: 4
       span: 10
     }
@@ -27565,7 +28319,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 33
+      span: 34
       span: 11
       span: 15
     }
@@ -27577,7 +28331,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 33
+      span: 34
       span: 18
       span: 19
     }
@@ -27588,7 +28342,7 @@ file: {
       path: 0
       path: 2
       path: 1
-      span: 36
+      span: 37
       span: 4
       span: 36
       leading_comments: " Options specify additional runtime initialization options for the shim (this data will be available in StartShim).\n Typically this data expected to be runtime shim implementation specific.\n"
@@ -27601,7 +28355,7 @@ file: {
       path: 2
       path: 1
       path: 6
-      span: 36
+      span: 37
       span: 4
       span: 23
     }
@@ -27613,7 +28367,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 36
+      span: 37
       span: 24
       span: 31
     }
@@ -27625,7 +28379,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 36
+      span: 37
       span: 34
       span: 35
     }
@@ -27634,7 +28388,7 @@ file: {
       path: 0
       path: 2
       path: 1
-      span: 39
+      span: 40
       span: 2
       span: 22
       leading_comments: " Runtime specifies which runtime to use for executing this container.\n"
@@ -27645,7 +28399,7 @@ file: {
       path: 2
       path: 1
       path: 6
-      span: 39
+      span: 40
       span: 2
       span: 9
     }
@@ -27655,7 +28409,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 39
+      span: 40
       span: 10
       span: 17
     }
@@ -27665,7 +28419,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 39
+      span: 40
       span: 20
       span: 21
     }
@@ -27674,7 +28428,7 @@ file: {
       path: 0
       path: 2
       path: 2
-      span: 44
+      span: 45
       span: 2
       span: 51
       leading_comments: " Spec is sandbox configuration (kin of OCI runtime spec), spec's data will be written to a config.json file in the\n bundle directory (similary to OCI spec).\n\n Deprecated: use `config` instead.\n"
@@ -27685,7 +28439,7 @@ file: {
       path: 2
       path: 2
       path: 6
-      span: 44
+      span: 45
       span: 2
       span: 21
     }
@@ -27695,7 +28449,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 44
+      span: 45
       span: 22
       span: 26
     }
@@ -27705,7 +28459,7 @@ file: {
       path: 2
       path: 2
       path: 3
-      span: 44
+      span: 45
       span: 29
       span: 30
     }
@@ -27715,7 +28469,7 @@ file: {
       path: 2
       path: 2
       path: 8
-      span: 44
+      span: 45
       span: 31
       span: 50
     }
@@ -27726,7 +28480,7 @@ file: {
       path: 2
       path: 8
       path: 3
-      span: 44
+      span: 45
       span: 32
       span: 49
     }
@@ -27735,7 +28489,7 @@ file: {
       path: 0
       path: 2
       path: 3
-      span: 46
+      span: 47
       span: 2
       span: 33
       leading_comments: " Labels provides an area to include arbitrary data on containers.\n"
@@ -27746,7 +28500,7 @@ file: {
       path: 2
       path: 3
       path: 6
-      span: 46
+      span: 47
       span: 2
       span: 21
     }
@@ -27756,7 +28510,7 @@ file: {
       path: 2
       path: 3
       path: 1
-      span: 46
+      span: 47
       span: 22
       span: 28
     }
@@ -27766,7 +28520,7 @@ file: {
       path: 2
       path: 3
       path: 3
-      span: 46
+      span: 47
       span: 31
       span: 32
     }
@@ -27775,7 +28529,7 @@ file: {
       path: 0
       path: 2
       path: 4
-      span: 48
+      span: 49
       span: 2
       span: 43
       leading_comments: " CreatedAt is the time the container was first created.\n"
@@ -27786,7 +28540,7 @@ file: {
       path: 2
       path: 4
       path: 6
-      span: 48
+      span: 49
       span: 2
       span: 27
     }
@@ -27796,7 +28550,7 @@ file: {
       path: 2
       path: 4
       path: 1
-      span: 48
+      span: 49
       span: 28
       span: 38
     }
@@ -27806,7 +28560,7 @@ file: {
       path: 2
       path: 4
       path: 3
-      span: 48
+      span: 49
       span: 41
       span: 42
     }
@@ -27815,7 +28569,7 @@ file: {
       path: 0
       path: 2
       path: 5
-      span: 50
+      span: 51
       span: 2
       span: 43
       leading_comments: " UpdatedAt is the last time the container was mutated.\n"
@@ -27826,7 +28580,7 @@ file: {
       path: 2
       path: 5
       path: 6
-      span: 50
+      span: 51
       span: 2
       span: 27
     }
@@ -27836,7 +28590,7 @@ file: {
       path: 2
       path: 5
       path: 1
-      span: 50
+      span: 51
       span: 28
       span: 38
     }
@@ -27846,7 +28600,7 @@ file: {
       path: 2
       path: 5
       path: 3
-      span: 50
+      span: 51
       span: 41
       span: 42
     }
@@ -27855,7 +28609,7 @@ file: {
       path: 0
       path: 2
       path: 6
-      span: 53
+      span: 54
       span: 2
       span: 50
       leading_comments: " Extensions are client-specified data stored with the sandbox, keyed by a\n unique name. A shim ignores an extension that it does not recognize.\n"
@@ -27866,7 +28620,7 @@ file: {
       path: 2
       path: 6
       path: 6
-      span: 53
+      span: 54
       span: 2
       span: 34
     }
@@ -27876,7 +28630,7 @@ file: {
       path: 2
       path: 6
       path: 1
-      span: 53
+      span: 54
       span: 35
       span: 45
     }
@@ -27886,7 +28640,7 @@ file: {
       path: 2
       path: 6
       path: 3
-      span: 53
+      span: 54
       span: 48
       span: 49
     }
@@ -27895,7 +28649,7 @@ file: {
       path: 0
       path: 2
       path: 7
-      span: 55
+      span: 56
       span: 2
       span: 27
       leading_comments: " Config specifies the requested sandbox configuration.\n"
@@ -27906,7 +28660,7 @@ file: {
       path: 2
       path: 7
       path: 6
-      span: 55
+      span: 56
       span: 2
       span: 15
     }
@@ -27916,7 +28670,7 @@ file: {
       path: 2
       path: 7
       path: 1
-      span: 55
+      span: 56
       span: 16
       span: 22
     }
@@ -27926,7 +28680,7 @@ file: {
       path: 2
       path: 7
       path: 3
-      span: 55
+      span: 56
       span: 25
       span: 26
     }
@@ -27935,7 +28689,7 @@ file: {
       path: 0
       path: 2
       path: 8
-      span: 57
+      span: 58
       span: 2
       span: 24
       leading_comments: " Sandboxer is the name of the sandbox controller who manages the sandbox.\n"
@@ -27946,7 +28700,7 @@ file: {
       path: 2
       path: 8
       path: 5
-      span: 57
+      span: 58
       span: 2
       span: 8
     }
@@ -27956,7 +28710,7 @@ file: {
       path: 2
       path: 8
       path: 1
-      span: 57
+      span: 58
       span: 9
       span: 18
     }
@@ -27966,16 +28720,16 @@ file: {
       path: 2
       path: 8
       path: 3
-      span: 57
+      span: 58
       span: 21
       span: 23
     }
     location: {
       path: 4
       path: 1
-      span: 63
+      span: 64
       span: 0
-      span: 96
+      span: 97
       span: 1
       leading_comments: " SandboxConfig describes the requested sandbox. Its fields apply to every\n kind of runtime. A runtime uses its default for an unset field. Options\n that apply to only one kind of runtime are carried in Sandbox.extensions.\n"
     }
@@ -27983,7 +28737,7 @@ file: {
       path: 4
       path: 1
       path: 1
-      span: 63
+      span: 64
       span: 8
       span: 21
     }
@@ -27992,7 +28746,7 @@ file: {
       path: 1
       path: 2
       path: 0
-      span: 65
+      span: 66
       span: 2
       span: 22
       leading_comments: " Hostname configures the sandbox's hostname.\n"
@@ -28003,7 +28757,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 65
+      span: 66
       span: 2
       span: 8
     }
@@ -28013,7 +28767,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 65
+      span: 66
       span: 9
       span: 17
     }
@@ -28023,7 +28777,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 65
+      span: 66
       span: 20
       span: 21
     }
@@ -28032,9 +28786,9 @@ file: {
       path: 1
       path: 3
       path: 0
-      span: 67
+      span: 68
       span: 2
-      span: 74
+      span: 75
       span: 3
     }
     location: {
@@ -28043,7 +28797,7 @@ file: {
       path: 3
       path: 0
       path: 1
-      span: 67
+      span: 68
       span: 10
       span: 13
     }
@@ -28054,7 +28808,7 @@ file: {
       path: 0
       path: 2
       path: 0
-      span: 69
+      span: 70
       span: 4
       span: 32
       leading_comments: " Servers is the list of DNS servers.\n"
@@ -28067,7 +28821,7 @@ file: {
       path: 2
       path: 0
       path: 4
-      span: 69
+      span: 70
       span: 4
       span: 12
     }
@@ -28079,7 +28833,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 69
+      span: 70
       span: 13
       span: 19
     }
@@ -28091,7 +28845,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 69
+      span: 70
       span: 20
       span: 27
     }
@@ -28103,7 +28857,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 69
+      span: 70
       span: 30
       span: 31
     }
@@ -28114,7 +28868,7 @@ file: {
       path: 0
       path: 2
       path: 1
-      span: 71
+      span: 72
       span: 4
       span: 33
       leading_comments: " Searches is the list of DNS search domains.\n"
@@ -28127,7 +28881,7 @@ file: {
       path: 2
       path: 1
       path: 4
-      span: 71
+      span: 72
       span: 4
       span: 12
     }
@@ -28139,7 +28893,7 @@ file: {
       path: 2
       path: 1
       path: 5
-      span: 71
+      span: 72
       span: 13
       span: 19
     }
@@ -28151,7 +28905,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 71
+      span: 72
       span: 20
       span: 28
     }
@@ -28163,7 +28917,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 71
+      span: 72
       span: 31
       span: 32
     }
@@ -28174,7 +28928,7 @@ file: {
       path: 0
       path: 2
       path: 2
-      span: 73
+      span: 74
       span: 4
       span: 32
       leading_comments: " Options is the list of DNS options.\n"
@@ -28187,7 +28941,7 @@ file: {
       path: 2
       path: 2
       path: 4
-      span: 73
+      span: 74
       span: 4
       span: 12
     }
@@ -28199,7 +28953,7 @@ file: {
       path: 2
       path: 2
       path: 5
-      span: 73
+      span: 74
       span: 13
       span: 19
     }
@@ -28211,7 +28965,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 73
+      span: 74
       span: 20
       span: 27
     }
@@ -28223,7 +28977,7 @@ file: {
       path: 2
       path: 2
       path: 3
-      span: 73
+      span: 74
       span: 30
       span: 31
     }
@@ -28232,7 +28986,7 @@ file: {
       path: 1
       path: 2
       path: 1
-      span: 77
+      span: 78
       span: 2
       span: 14
       leading_comments: " DNS configures the resolver of the sandbox. An empty DNS message requests\n an empty resolver configuration.\n"
@@ -28243,7 +28997,7 @@ file: {
       path: 2
       path: 1
       path: 6
-      span: 77
+      span: 78
       span: 2
       span: 5
     }
@@ -28253,7 +29007,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 77
+      span: 78
       span: 6
       span: 9
     }
@@ -28263,7 +29017,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 77
+      span: 78
       span: 12
       span: 13
     }
@@ -28272,9 +29026,9 @@ file: {
       path: 1
       path: 3
       path: 1
-      span: 79
+      span: 80
       span: 2
-      span: 87
+      span: 88
       span: 3
     }
     location: {
@@ -28283,7 +29037,7 @@ file: {
       path: 3
       path: 1
       path: 1
-      span: 79
+      span: 80
       span: 10
       span: 19
     }
@@ -28294,7 +29048,7 @@ file: {
       path: 1
       path: 2
       path: 0
-      span: 81
+      span: 82
       span: 4
       span: 41
       leading_comments: " CPULimitMillis is the CPU limit (in thousandths of a CPU).\n"
@@ -28307,7 +29061,7 @@ file: {
       path: 2
       path: 0
       path: 4
-      span: 81
+      span: 82
       span: 4
       span: 12
     }
@@ -28319,7 +29073,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 81
+      span: 82
       span: 13
       span: 19
     }
@@ -28331,7 +29085,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 81
+      span: 82
       span: 20
       span: 36
     }
@@ -28343,7 +29097,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 81
+      span: 82
       span: 39
       span: 40
     }
@@ -28354,7 +29108,7 @@ file: {
       path: 1
       path: 2
       path: 1
-      span: 83
+      span: 84
       span: 4
       span: 43
       leading_comments: " MemoryLimitBytes is the memory limit (in bytes).\n"
@@ -28367,7 +29121,7 @@ file: {
       path: 2
       path: 1
       path: 4
-      span: 83
+      span: 84
       span: 4
       span: 12
     }
@@ -28379,7 +29133,7 @@ file: {
       path: 2
       path: 1
       path: 5
-      span: 83
+      span: 84
       span: 13
       span: 19
     }
@@ -28391,7 +29145,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 83
+      span: 84
       span: 20
       span: 38
     }
@@ -28403,7 +29157,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 83
+      span: 84
       span: 41
       span: 42
     }
@@ -28414,7 +29168,7 @@ file: {
       path: 1
       path: 2
       path: 2
-      span: 86
+      span: 87
       span: 4
       span: 35
       leading_comments: " CPUShares is the relative weight (ratio) vs. other cgroups with CPU\n shares.\n"
@@ -28427,7 +29181,7 @@ file: {
       path: 2
       path: 2
       path: 4
-      span: 86
+      span: 87
       span: 4
       span: 12
     }
@@ -28439,7 +29193,7 @@ file: {
       path: 2
       path: 2
       path: 5
-      span: 86
+      span: 87
       span: 13
       span: 19
     }
@@ -28451,7 +29205,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 86
+      span: 87
       span: 20
       span: 30
     }
@@ -28463,7 +29217,7 @@ file: {
       path: 2
       path: 2
       path: 3
-      span: 86
+      span: 87
       span: 33
       span: 34
     }
@@ -28472,7 +29226,7 @@ file: {
       path: 1
       path: 2
       path: 2
-      span: 90
+      span: 91
       span: 2
       span: 26
       leading_comments: " Resources are the aggregate resource limits of the workload in the\n sandbox.\n"
@@ -28483,7 +29237,7 @@ file: {
       path: 2
       path: 2
       path: 6
-      span: 90
+      span: 91
       span: 2
       span: 11
     }
@@ -28493,7 +29247,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 90
+      span: 91
       span: 12
       span: 21
     }
@@ -28503,7 +29257,7 @@ file: {
       path: 2
       path: 2
       path: 3
-      span: 90
+      span: 91
       span: 24
       span: 25
     }
@@ -28512,7 +29266,7 @@ file: {
       path: 1
       path: 2
       path: 3
-      span: 93
+      span: 94
       span: 2
       span: 24
       leading_comments: " NetnsPath is the path to the network namespace of the sandbox.\n"
@@ -28523,7 +29277,7 @@ file: {
       path: 2
       path: 3
       path: 5
-      span: 93
+      span: 94
       span: 2
       span: 8
     }
@@ -28533,7 +29287,7 @@ file: {
       path: 2
       path: 3
       path: 1
-      span: 93
+      span: 94
       span: 9
       span: 19
     }
@@ -28543,7 +29297,7 @@ file: {
       path: 2
       path: 3
       path: 3
-      span: 93
+      span: 94
       span: 22
       span: 23
     }
@@ -28552,7 +29306,7 @@ file: {
       path: 1
       path: 2
       path: 4
-      span: 95
+      span: 96
       span: 2
       span: 31
       leading_comments: " Linux is the configuration applicable on Linux only.\n"
@@ -28563,7 +29317,7 @@ file: {
       path: 2
       path: 4
       path: 6
-      span: 95
+      span: 96
       span: 2
       span: 20
     }
@@ -28573,7 +29327,7 @@ file: {
       path: 2
       path: 4
       path: 1
-      span: 95
+      span: 96
       span: 21
       span: 26
     }
@@ -28583,16 +29337,16 @@ file: {
       path: 2
       path: 4
       path: 3
-      span: 95
+      span: 96
       span: 29
       span: 30
     }
     location: {
       path: 4
       path: 2
-      span: 99
+      span: 100
       span: 0
-      span: 133
+      span: 134
       span: 1
       leading_comments: " LinuxSandboxConfig is the Linux-specific part of SandboxConfig.\n"
     }
@@ -28600,7 +29354,7 @@ file: {
       path: 4
       path: 2
       path: 1
-      span: 99
+      span: 100
       span: 8
       span: 26
     }
@@ -28609,7 +29363,7 @@ file: {
       path: 2
       path: 2
       path: 0
-      span: 102
+      span: 103
       span: 2
       span: 32
       leading_comments: " HostCgroupParent specifies the path to the host cgroup that is the\n parent of the cgroups of the sandbox.\n"
@@ -28620,7 +29374,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 102
+      span: 103
       span: 2
       span: 8
     }
@@ -28630,7 +29384,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 102
+      span: 103
       span: 9
       span: 27
     }
@@ -28640,7 +29394,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 102
+      span: 103
       span: 30
       span: 31
     }
@@ -28649,7 +29403,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 105
+      span: 106
       span: 2
       span: 35
       leading_comments: " SELinuxProcessLabel specifies the SELinux context that the sandbox\n process is run as.\n"
@@ -28660,7 +29414,7 @@ file: {
       path: 2
       path: 1
       path: 5
-      span: 105
+      span: 106
       span: 2
       span: 8
     }
@@ -28670,7 +29424,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 105
+      span: 106
       span: 9
       span: 30
     }
@@ -28680,7 +29434,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 105
+      span: 106
       span: 33
       span: 34
     }
@@ -28689,7 +29443,7 @@ file: {
       path: 2
       path: 2
       path: 2
-      span: 108
+      span: 109
       span: 2
       span: 33
       leading_comments: " SELinuxMountLabel specifies the SELinux context for the mounts in the\n sandbox.\n"
@@ -28700,7 +29454,7 @@ file: {
       path: 2
       path: 2
       path: 5
-      span: 108
+      span: 109
       span: 2
       span: 8
     }
@@ -28710,7 +29464,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 108
+      span: 109
       span: 9
       span: 28
     }
@@ -28720,7 +29474,7 @@ file: {
       path: 2
       path: 2
       path: 3
-      span: 108
+      span: 109
       span: 31
       span: 32
     }
@@ -28729,7 +29483,7 @@ file: {
       path: 2
       path: 2
       path: 3
-      span: 113
+      span: 114
       span: 2
       span: 41
       leading_comments: " Namespaces specifies the scope of each namespace type for the containers\n of the sandbox. The runtime uses its default for an unlisted type. A\n \"network\" entry does not carry a path. The path of the network namespace\n is SandboxConfig.netns_path.\n"
@@ -28740,7 +29494,7 @@ file: {
       path: 2
       path: 3
       path: 4
-      span: 113
+      span: 114
       span: 2
       span: 10
     }
@@ -28750,7 +29504,7 @@ file: {
       path: 2
       path: 3
       path: 6
-      span: 113
+      span: 114
       span: 11
       span: 25
     }
@@ -28760,7 +29514,7 @@ file: {
       path: 2
       path: 3
       path: 1
-      span: 113
+      span: 114
       span: 26
       span: 36
     }
@@ -28770,7 +29524,7 @@ file: {
       path: 2
       path: 3
       path: 3
-      span: 113
+      span: 114
       span: 39
       span: 40
     }
@@ -28779,9 +29533,9 @@ file: {
       path: 2
       path: 3
       path: 0
-      span: 116
+      span: 117
       span: 2
-      span: 124
+      span: 125
       span: 3
       leading_comments: " IDMapping specifies UID/GID mappings.\n"
     }
@@ -28791,7 +29545,7 @@ file: {
       path: 3
       path: 0
       path: 1
-      span: 116
+      span: 117
       span: 10
       span: 19
     }
@@ -28802,7 +29556,7 @@ file: {
       path: 0
       path: 2
       path: 0
-      span: 118
+      span: 119
       span: 4
       span: 28
       leading_comments: " ContainerID is the starting UID/GID in the user namespace.\n"
@@ -28815,7 +29569,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 118
+      span: 119
       span: 4
       span: 10
     }
@@ -28827,7 +29581,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 118
+      span: 119
       span: 11
       span: 23
     }
@@ -28839,7 +29593,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 118
+      span: 119
       span: 26
       span: 27
     }
@@ -28850,7 +29604,7 @@ file: {
       path: 0
       path: 2
       path: 1
-      span: 121
+      span: 122
       span: 4
       span: 23
       leading_comments: " HostID is the starting UID/GID on the host to be mapped to\n container_id.\n"
@@ -28863,7 +29617,7 @@ file: {
       path: 2
       path: 1
       path: 5
-      span: 121
+      span: 122
       span: 4
       span: 10
     }
@@ -28875,7 +29629,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 121
+      span: 122
       span: 11
       span: 18
     }
@@ -28887,7 +29641,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 121
+      span: 122
       span: 21
       span: 22
     }
@@ -28898,7 +29652,7 @@ file: {
       path: 0
       path: 2
       path: 2
-      span: 123
+      span: 124
       span: 4
       span: 20
       leading_comments: " Size is the number of IDs to be mapped.\n"
@@ -28911,7 +29665,7 @@ file: {
       path: 2
       path: 2
       path: 5
-      span: 123
+      span: 124
       span: 4
       span: 10
     }
@@ -28923,7 +29677,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 123
+      span: 124
       span: 11
       span: 15
     }
@@ -28935,7 +29689,7 @@ file: {
       path: 2
       path: 2
       path: 3
-      span: 123
+      span: 124
       span: 18
       span: 19
     }
@@ -28944,7 +29698,7 @@ file: {
       path: 2
       path: 2
       path: 4
-      span: 126
+      span: 127
       span: 2
       span: 38
       leading_comments: " UIDMappings specifies user mappings for supporting user namespaces.\n"
@@ -28955,7 +29709,7 @@ file: {
       path: 2
       path: 4
       path: 4
-      span: 126
+      span: 127
       span: 2
       span: 10
     }
@@ -28965,7 +29719,7 @@ file: {
       path: 2
       path: 4
       path: 6
-      span: 126
+      span: 127
       span: 11
       span: 20
     }
@@ -28975,7 +29729,7 @@ file: {
       path: 2
       path: 4
       path: 1
-      span: 126
+      span: 127
       span: 21
       span: 33
     }
@@ -28985,7 +29739,7 @@ file: {
       path: 2
       path: 4
       path: 3
-      span: 126
+      span: 127
       span: 36
       span: 37
     }
@@ -28994,7 +29748,7 @@ file: {
       path: 2
       path: 2
       path: 5
-      span: 128
+      span: 129
       span: 2
       span: 38
       leading_comments: " GIDMappings specifies group mappings for supporting user namespaces.\n"
@@ -29005,7 +29759,7 @@ file: {
       path: 2
       path: 5
       path: 4
-      span: 128
+      span: 129
       span: 2
       span: 10
     }
@@ -29015,7 +29769,7 @@ file: {
       path: 2
       path: 5
       path: 6
-      span: 128
+      span: 129
       span: 11
       span: 20
     }
@@ -29025,7 +29779,7 @@ file: {
       path: 2
       path: 5
       path: 1
-      span: 128
+      span: 129
       span: 21
       span: 33
     }
@@ -29035,7 +29789,7 @@ file: {
       path: 2
       path: 5
       path: 3
-      span: 128
+      span: 129
       span: 36
       span: 37
     }
@@ -29044,7 +29798,7 @@ file: {
       path: 2
       path: 2
       path: 6
-      span: 132
+      span: 133
       span: 2
       span: 41
       leading_comments: " DevShmSizeBytes is the size of /dev/shm (in bytes). /dev/shm follows the\n scope of the \"ipc\" namespace.\n"
@@ -29055,7 +29809,7 @@ file: {
       path: 2
       path: 6
       path: 4
-      span: 132
+      span: 133
       span: 2
       span: 10
     }
@@ -29065,7 +29819,7 @@ file: {
       path: 2
       path: 6
       path: 5
-      span: 132
+      span: 133
       span: 11
       span: 17
     }
@@ -29075,7 +29829,7 @@ file: {
       path: 2
       path: 6
       path: 1
-      span: 132
+      span: 133
       span: 18
       span: 36
     }
@@ -29085,16 +29839,16 @@ file: {
       path: 2
       path: 6
       path: 3
-      span: 132
+      span: 133
       span: 39
       span: 40
     }
     location: {
       path: 4
       path: 3
-      span: 137
+      span: 138
       span: 0
-      span: 162
+      span: 163
       span: 1
       leading_comments: " LinuxNamespace is the configuration for a Linux namespace of a sandbox. A\n type appears at most once in a list.\n"
     }
@@ -29102,7 +29856,7 @@ file: {
       path: 4
       path: 3
       path: 1
-      span: 137
+      span: 138
       span: 8
       span: 22
     }
@@ -29111,7 +29865,7 @@ file: {
       path: 3
       path: 2
       path: 0
-      span: 139
+      span: 140
       span: 2
       span: 18
       leading_comments: " Type is the type of namespace, such as \"pid\" or \"ipc\".\n"
@@ -29122,7 +29876,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 139
+      span: 140
       span: 2
       span: 8
     }
@@ -29132,7 +29886,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 139
+      span: 140
       span: 9
       span: 13
     }
@@ -29142,7 +29896,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 139
+      span: 140
       span: 16
       span: 17
     }
@@ -29151,9 +29905,9 @@ file: {
       path: 3
       path: 4
       path: 0
-      span: 143
+      span: 144
       span: 2
-      span: 151
+      span: 152
       span: 3
       leading_comments: " Scope specifies which containers of a sandbox share a namespace. A\n runtime rejects an entry with SCOPE_UNSPECIFIED.\n"
     }
@@ -29163,7 +29917,7 @@ file: {
       path: 4
       path: 0
       path: 1
-      span: 143
+      span: 144
       span: 7
       span: 12
     }
@@ -29174,7 +29928,7 @@ file: {
       path: 0
       path: 2
       path: 0
-      span: 144
+      span: 145
       span: 4
       span: 26
     }
@@ -29186,7 +29940,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 144
+      span: 145
       span: 4
       span: 21
     }
@@ -29198,7 +29952,7 @@ file: {
       path: 2
       path: 0
       path: 2
-      span: 144
+      span: 145
       span: 24
       span: 25
     }
@@ -29209,7 +29963,7 @@ file: {
       path: 0
       path: 2
       path: 1
-      span: 146
+      span: 147
       span: 4
       span: 22
       leading_comments: " SCOPE_SANDBOX shares the namespace among the containers of the sandbox.\n"
@@ -29222,7 +29976,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 146
+      span: 147
       span: 4
       span: 17
     }
@@ -29234,7 +29988,7 @@ file: {
       path: 2
       path: 1
       path: 2
-      span: 146
+      span: 147
       span: 20
       span: 21
     }
@@ -29245,7 +29999,7 @@ file: {
       path: 0
       path: 2
       path: 2
-      span: 148
+      span: 149
       span: 4
       span: 24
       leading_comments: " SCOPE_CONTAINER gives each container a namespace of its own.\n"
@@ -29258,7 +30012,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 148
+      span: 149
       span: 4
       span: 19
     }
@@ -29270,7 +30024,7 @@ file: {
       path: 2
       path: 2
       path: 2
-      span: 148
+      span: 149
       span: 22
       span: 23
     }
@@ -29281,7 +30035,7 @@ file: {
       path: 0
       path: 2
       path: 3
-      span: 150
+      span: 151
       span: 4
       span: 19
       leading_comments: " SCOPE_NODE uses the namespace of the node.\n"
@@ -29294,7 +30048,7 @@ file: {
       path: 2
       path: 3
       path: 1
-      span: 150
+      span: 151
       span: 4
       span: 14
     }
@@ -29306,7 +30060,7 @@ file: {
       path: 2
       path: 3
       path: 2
-      span: 150
+      span: 151
       span: 17
       span: 18
     }
@@ -29315,7 +30069,7 @@ file: {
       path: 3
       path: 2
       path: 1
-      span: 152
+      span: 153
       span: 2
       span: 18
     }
@@ -29325,7 +30079,7 @@ file: {
       path: 2
       path: 1
       path: 6
-      span: 152
+      span: 153
       span: 2
       span: 7
     }
@@ -29335,7 +30089,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 152
+      span: 153
       span: 8
       span: 13
     }
@@ -29345,7 +30099,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 152
+      span: 153
       span: 16
       span: 17
     }
@@ -29354,7 +30108,7 @@ file: {
       path: 3
       path: 2
       path: 2
-      span: 161
+      span: 162
       span: 2
       span: 18
       leading_comments: " Path is a path to a namespace of the same type. It is used with\n SCOPE_SANDBOX. In SandboxConfig, the sandbox joins the existing namespace\n at Path. The runtime creates a namespace when Path is empty. A \"user\"\n entry with an empty Path, in a sandbox with SandboxConfig.netns_path set,\n is the user namespace that owns that network namespace. In\n SandboxAttachments, the runtime sets Path for each SCOPE_SANDBOX entry.\n Each container joins that namespace.\n"
@@ -29365,7 +30119,7 @@ file: {
       path: 2
       path: 2
       path: 5
-      span: 161
+      span: 162
       span: 2
       span: 8
     }
@@ -29375,7 +30129,7 @@ file: {
       path: 2
       path: 2
       path: 1
-      span: 161
+      span: 162
       span: 9
       span: 13
     }
@@ -29385,24 +30139,24 @@ file: {
       path: 2
       path: 2
       path: 3
-      span: 161
+      span: 162
       span: 16
       span: 17
     }
     location: {
       path: 4
       path: 4
-      span: 168
+      span: 169
       span: 0
-      span: 179
+      span: 182
       span: 1
-      leading_comments: " SandboxAttachments are the sandbox-level mounts and namespaces. A runtime\n reports them to the caller, such as CRI, which uses them for each container\n of the sandbox. A runtime that supports attachments sets the message even\n when it is empty.\n"
+      leading_comments: " SandboxAttachments describe mounts, namespaces and network results. A runtime\n reports them to the caller, such as CRI, which uses them for each container\n of the sandbox. A runtime that supports attachments sets the message even\n when it is empty.\n"
     }
     location: {
       path: 4
       path: 4
       path: 1
-      span: 168
+      span: 169
       span: 8
       span: 26
     }
@@ -29411,7 +30165,7 @@ file: {
       path: 4
       path: 2
       path: 0
-      span: 174
+      span: 175
       span: 2
       span: 28
       leading_comments: " Mounts are the runtime-supplied files and directories for each\n container. Each mount has type \"bind\", an absolute source on the host,\n and a unique absolute target in the container. The runtime leaves the\n mount options empty. The caller sets them. A container's own mount at the\n same target takes precedence.\n"
@@ -29422,7 +30176,7 @@ file: {
       path: 2
       path: 0
       path: 4
-      span: 174
+      span: 175
       span: 2
       span: 10
     }
@@ -29432,7 +30186,7 @@ file: {
       path: 2
       path: 0
       path: 6
-      span: 174
+      span: 175
       span: 11
       span: 16
     }
@@ -29442,7 +30196,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 174
+      span: 175
       span: 17
       span: 23
     }
@@ -29452,7 +30206,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 174
+      span: 175
       span: 26
       span: 27
     }
@@ -29461,7 +30215,7 @@ file: {
       path: 4
       path: 2
       path: 1
-      span: 178
+      span: 179
       span: 2
       span: 47
       leading_comments: " LinuxNamespaces specify which namespace of each type a container uses.\n It is empty for a runtime that does not use the namespaces of the host\n kernel.\n"
@@ -29472,7 +30226,7 @@ file: {
       path: 2
       path: 1
       path: 4
-      span: 178
+      span: 179
       span: 2
       span: 10
     }
@@ -29482,7 +30236,7 @@ file: {
       path: 2
       path: 1
       path: 6
-      span: 178
+      span: 179
       span: 11
       span: 25
     }
@@ -29492,7 +30246,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 178
+      span: 179
       span: 26
       span: 42
     }
@@ -29502,16 +30256,56 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 178
+      span: 179
       span: 45
       span: 46
     }
     location: {
       path: 4
+      path: 4
+      path: 2
+      path: 2
+      span: 181
+      span: 2
+      span: 29
+      leading_comments: " Present when the runtime prepared the sandbox network.\n"
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 2
+      path: 2
+      path: 6
+      span: 181
+      span: 2
+      span: 16
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 2
+      path: 2
+      path: 1
+      span: 181
+      span: 17
+      span: 24
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 2
+      path: 2
+      path: 3
+      span: 181
+      span: 27
+      span: 28
+    }
+    location: {
+      path: 4
       path: 5
-      span: 184
+      span: 187
       span: 0
-      span: 190
+      span: 193
       span: 1
       leading_comments: " RuncSandboxConfig holds the options that apply only to a runtime that uses\n the namespaces of the host kernel. It is carried in Sandbox.extensions\n under the key \"containerd.types.RuncSandboxConfig\".\n"
     }
@@ -29519,7 +30313,7 @@ file: {
       path: 4
       path: 5
       path: 1
-      span: 184
+      span: 187
       span: 8
       span: 25
     }
@@ -29528,7 +30322,7 @@ file: {
       path: 5
       path: 2
       path: 0
-      span: 187
+      span: 190
       span: 2
       span: 34
       leading_comments: " Sysctls are a set of key value pairs that are set for the sandbox on\n start, as resolved by the caller.\n"
@@ -29539,7 +30333,7 @@ file: {
       path: 2
       path: 0
       path: 6
-      span: 187
+      span: 190
       span: 2
       span: 21
     }
@@ -29549,7 +30343,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 187
+      span: 190
       span: 22
       span: 29
     }
@@ -29559,7 +30353,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 187
+      span: 190
       span: 32
       span: 33
     }
@@ -29568,7 +30362,7 @@ file: {
       path: 5
       path: 2
       path: 1
-      span: 189
+      span: 192
       span: 2
       span: 35
       leading_comments: " OOMScoreAdj specifies an oom_score_adj for the sandbox process.\n"
@@ -29579,7 +30373,7 @@ file: {
       path: 2
       path: 1
       path: 4
-      span: 189
+      span: 192
       span: 2
       span: 10
     }
@@ -29589,7 +30383,7 @@ file: {
       path: 2
       path: 1
       path: 5
-      span: 189
+      span: 192
       span: 11
       span: 16
     }
@@ -29599,7 +30393,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 189
+      span: 192
       span: 17
       span: 30
     }
@@ -29609,16 +30403,16 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 189
+      span: 192
       span: 33
       span: 34
     }
     location: {
       path: 4
       path: 6
-      span: 193
+      span: 196
       span: 0
-      span: 200
+      span: 203
       span: 1
       leading_comments: " CheckpointSandboxContainer selects a container to include in a checkpoint.\n"
     }
@@ -29626,7 +30420,7 @@ file: {
       path: 4
       path: 6
       path: 1
-      span: 193
+      span: 196
       span: 8
       span: 34
     }
@@ -29635,7 +30429,7 @@ file: {
       path: 6
       path: 2
       path: 0
-      span: 196
+      span: 199
       span: 2
       span: 16
       leading_comments: " ID is the ID of the container in the sandbox. It selects the container\n to checkpoint. IDs are not kept across checkpoint and restore.\n"
@@ -29646,7 +30440,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 196
+      span: 199
       span: 2
       span: 8
     }
@@ -29656,7 +30450,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 196
+      span: 199
       span: 9
       span: 11
     }
@@ -29666,7 +30460,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 196
+      span: 199
       span: 14
       span: 15
     }
@@ -29675,7 +30469,7 @@ file: {
       path: 6
       path: 2
       path: 1
-      span: 199
+      span: 202
       span: 2
       span: 18
       leading_comments: " Name is the stable name of the container. The checkpoint records it,\n and RestoreSandboxContainer.name must match it on restore.\n"
@@ -29686,7 +30480,7 @@ file: {
       path: 2
       path: 1
       path: 5
-      span: 199
+      span: 202
       span: 2
       span: 8
     }
@@ -29696,7 +30490,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 199
+      span: 202
       span: 9
       span: 13
     }
@@ -29706,16 +30500,16 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 199
+      span: 202
       span: 16
       span: 17
     }
     location: {
       path: 4
       path: 7
-      span: 204
+      span: 207
       span: 0
-      span: 211
+      span: 214
       span: 1
       leading_comments: " RestoreSandboxContainer maps a container in a checkpoint to a container\n in the restored sandbox.\n"
     }
@@ -29723,7 +30517,7 @@ file: {
       path: 4
       path: 7
       path: 1
-      span: 204
+      span: 207
       span: 8
       span: 31
     }
@@ -29732,7 +30526,7 @@ file: {
       path: 7
       path: 2
       path: 0
-      span: 207
+      span: 210
       span: 2
       span: 16
       leading_comments: " ID is the ID of the container in the restored sandbox. It can be\n different from the ID at checkpoint time.\n"
@@ -29743,7 +30537,7 @@ file: {
       path: 2
       path: 0
       path: 5
-      span: 207
+      span: 210
       span: 2
       span: 8
     }
@@ -29753,7 +30547,7 @@ file: {
       path: 2
       path: 0
       path: 1
-      span: 207
+      span: 210
       span: 9
       span: 11
     }
@@ -29763,7 +30557,7 @@ file: {
       path: 2
       path: 0
       path: 3
-      span: 207
+      span: 210
       span: 14
       span: 15
     }
@@ -29772,7 +30566,7 @@ file: {
       path: 7
       path: 2
       path: 1
-      span: 210
+      span: 213
       span: 2
       span: 18
       leading_comments: " Name is the stable name of the container. It must match the name of a\n container in the checkpoint, which is how the container is matched.\n"
@@ -29783,7 +30577,7 @@ file: {
       path: 2
       path: 1
       path: 5
-      span: 210
+      span: 213
       span: 2
       span: 8
     }
@@ -29793,7 +30587,7 @@ file: {
       path: 2
       path: 1
       path: 1
-      span: 210
+      span: 213
       span: 9
       span: 13
     }
@@ -29803,7 +30597,7 @@ file: {
       path: 2
       path: 1
       path: 3
-      span: 210
+      span: 213
       span: 16
       span: 17
     }

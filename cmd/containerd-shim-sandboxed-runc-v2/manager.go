@@ -291,7 +291,8 @@ func (m *manager) Stop(ctx context.Context, id string) (shim.StopStatus, error) 
 	if cwdErr != nil {
 		return status, errors.Join(err, cwdErr)
 	}
-	return status, errors.Join(err, sandbox.Cleanup(ctx, filepath.Join(filepath.Dir(cwd), id)))
+	bundle := filepath.Join(filepath.Dir(cwd), id)
+	return status, errors.Join(err, sandbox.ReleaseProvider(ctx, bundle, id), sandbox.Cleanup(ctx, bundle))
 }
 
 // Info returns the runtime info of containerd-shim-runc-v2. CRI advertises

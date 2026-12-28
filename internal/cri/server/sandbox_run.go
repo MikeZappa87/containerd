@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	provider "github.com/containerd/containerd/api/runtime/sandbox/provider/v1"
 	"github.com/containerd/errdefs"
 	"github.com/containerd/go-cni"
 	"github.com/containerd/log"
@@ -130,6 +131,14 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 		return nil, fmt.Errorf("unable to get OCI runtime for sandbox %q: %w", id, err)
 	}
 
+	if socket := ociRuntime.SandboxProviderSocket; socket != "" {
+		if goruntime.GOOS != "linux" || !isNetworkIsolated(config) || hostNetwork(config) || ociRuntime.Sandboxer != string(criconfig.ModeShim) || !filepath.IsAbs(socket) {
+			return nil, errors.New("sandbox provider requires an absolute socket, a Linux shim handler and a network-isolated pod")
+		}
+		if err := sandboxInfo.AddExtension("containerd.runtime.sandbox.provider.v1.ProviderConfig", &provider.ProviderConfig{SocketPath: socket}); err != nil {
+			return nil, err
+		}
+	}
 	sandboxInfo.Runtime.Name = ociRuntime.Type
 	sandboxInfo.Sandboxer = ociRuntime.Sandboxer
 
@@ -392,6 +401,12 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 		}
 	}()
 
+	// Older shims ignore unknown extensions. Fail closed before publishing
+	// a sandbox whose handler explicitly requires provider preparation.
+	if ociRuntime.SandboxProviderSocket != "" && ctrl.Attachments.GetNetwork() == nil {
+		return nil, errors.New("sandbox shim did not return the required network attachment")
+	}
+	// Network-isolated Pods must not publish provider addresses as Pod IPs.
 	if ctrl.Address != "" {
 		sandbox.Endpoint = sandboxstore.Endpoint{
 			Version: ctrl.Version,

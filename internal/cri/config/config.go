@@ -82,6 +82,9 @@ const (
 // Runtime struct to contain the type(ID), engine, and root variables for a default runtime
 // and a runtime for untrusted workload.
 type Runtime struct {
+	// SandboxProviderSocket opts isolated pods into preparation by a local
+	// provider. Requires a sandbox shim implementing the provider extension.
+	SandboxProviderSocket string `toml:"sandbox_provider_socket,omitempty" json:"sandboxProviderSocket,omitempty"`
 	// Type is the runtime type to use in containerd e.g. io.containerd.runtime.v1.linux
 	Type string `toml:"runtime_type" json:"runtimeType"`
 	// Path is an optional field that can be used to overwrite path to a shim runtime binary.

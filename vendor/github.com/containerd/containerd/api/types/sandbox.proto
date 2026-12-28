@@ -21,6 +21,7 @@ package containerd.types;
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
 import "types/mount.proto";
+import "types/network.proto";
 
 option go_package = "github.com/containerd/containerd/api/types;types";
 
@@ -162,7 +163,7 @@ message LinuxNamespace {
   string path = 3;
 }
 
-// SandboxAttachments are the sandbox-level mounts and namespaces. A runtime
+// SandboxAttachments describe mounts, namespaces and network results. A runtime
 // reports them to the caller, such as CRI, which uses them for each container
 // of the sandbox. A runtime that supports attachments sets the message even
 // when it is empty.
@@ -177,6 +178,8 @@ message SandboxAttachments {
   // It is empty for a runtime that does not use the namespaces of the host
   // kernel.
   repeated LinuxNamespace linux_namespaces = 2;
+  // Present when the runtime prepared the sandbox network.
+  SandboxNetwork network = 3;
 }
 
 // RuncSandboxConfig holds the options that apply only to a runtime that uses
