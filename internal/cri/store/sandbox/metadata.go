@@ -76,6 +76,8 @@ type Metadata struct {
 	Config *runtime.PodSandboxConfig
 	// NetNSPath is the network namespace used by the sandbox.
 	NetNSPath string
+	// PrimaryProvider records delegated ownership across policy changes and recovery.
+	PrimaryProvider string `json:",omitempty"`
 	// IP of Pod if it is attached to non host network
 	IP string
 	// AdditionalIPs of the Pod if it is attached to non host network

@@ -26647,6 +26647,26 @@ file: {
       json_name: "socketPath"
     }
   }
+  message_type: {
+    name: "RegisterRequest"
+    field: {
+      name: "name"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      json_name: "name"
+    }
+    field: {
+      name: "primary_network"
+      number: 2
+      label: LABEL_OPTIONAL
+      type: TYPE_BOOL
+      json_name: "primaryNetwork"
+    }
+  }
+  message_type: {
+    name: "RegisterResponse"
+  }
   service: {
     name: "SandboxProvider"
     method: {
@@ -26660,6 +26680,15 @@ file: {
       output_type: ".containerd.runtime.sandbox.provider.v1.ReleaseSandboxResponse"
     }
   }
+  service: {
+    name: "ProviderRegistration"
+    method: {
+      name: "Register"
+      input_type: ".containerd.runtime.sandbox.provider.v1.RegisterRequest"
+      output_type: ".containerd.runtime.sandbox.provider.v1.RegisterResponse"
+      server_streaming: true
+    }
+  }
   options: {
     go_package: "github.com/containerd/containerd/api/runtime/sandbox/provider/v1;provider"
   }
@@ -26667,8 +26696,8 @@ file: {
     location: {
       span: 16
       span: 0
-      span: 51
-      span: 1
+      span: 67
+      span: 27
     }
     location: {
       path: 12
@@ -27111,6 +27140,184 @@ file: {
       path: 3
       span: 50
       span: 23
+      span: 24
+    }
+    location: {
+      path: 6
+      path: 1
+      span: 54
+      span: 0
+      span: 58
+      span: 1
+      leading_comments: " ProviderRegistration is served by containerd on a dedicated Unix socket.\n"
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 1
+      span: 54
+      span: 8
+      span: 28
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      span: 57
+      span: 2
+      span: 66
+      leading_comments: " Register acknowledges a provider once and holds its registration until\n the stream ends. Providers must reconnect after a daemon restart.\n"
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      path: 1
+      span: 57
+      span: 6
+      span: 14
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      path: 2
+      span: 57
+      span: 15
+      span: 30
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      path: 6
+      span: 57
+      span: 41
+      span: 47
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      path: 3
+      span: 57
+      span: 48
+      span: 64
+    }
+    location: {
+      path: 4
+      path: 5
+      span: 60
+      span: 0
+      span: 65
+      span: 1
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 1
+      span: 60
+      span: 8
+      span: 23
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 0
+      span: 62
+      span: 2
+      span: 18
+      leading_comments: " The endpoint is derived by containerd from the stable name.\n"
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 0
+      path: 5
+      span: 62
+      span: 2
+      span: 8
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 0
+      path: 1
+      span: 62
+      span: 9
+      span: 13
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 0
+      path: 3
+      span: 62
+      span: 16
+      span: 17
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 1
+      span: 64
+      span: 2
+      span: 27
+      leading_comments: " Supports primary Pod networking. Node policy must separately select it.\n"
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 1
+      path: 5
+      span: 64
+      span: 2
+      span: 6
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 1
+      path: 1
+      span: 64
+      span: 7
+      span: 22
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 1
+      path: 3
+      span: 64
+      span: 25
+      span: 26
+    }
+    location: {
+      path: 4
+      path: 6
+      span: 67
+      span: 0
+      span: 27
+    }
+    location: {
+      path: 4
+      path: 6
+      path: 1
+      span: 67
+      span: 8
       span: 24
     }
   }

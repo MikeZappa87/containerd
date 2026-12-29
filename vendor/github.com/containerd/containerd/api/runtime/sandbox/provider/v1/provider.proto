@@ -50,3 +50,19 @@ message ReleaseSandboxResponse {}
 message ProviderConfig {
   string socket_path = 1;
 }
+
+// ProviderRegistration is served by containerd on a dedicated Unix socket.
+service ProviderRegistration {
+  // Register acknowledges a provider once and holds its registration until
+  // the stream ends. Providers must reconnect after a daemon restart.
+  rpc Register(RegisterRequest) returns (stream RegisterResponse);
+}
+
+message RegisterRequest {
+  // The endpoint is derived by containerd from the stable name.
+  string name = 1;
+  // Supports primary Pod networking. Node policy must separately select it.
+  bool primary_network = 2;
+}
+
+message RegisterResponse {}

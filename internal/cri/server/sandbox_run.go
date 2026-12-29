@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"net/netip"
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
@@ -131,10 +132,35 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 		return nil, fmt.Errorf("unable to get OCI runtime for sandbox %q: %w", id, err)
 	}
 
-	if socket := ociRuntime.SandboxProviderSocket; socket != "" {
-		if goruntime.GOOS != "linux" || !isNetworkIsolated(config) || hostNetwork(config) || ociRuntime.Sandboxer != string(criconfig.ModeShim) || !filepath.IsAbs(socket) {
+	var primary string
+	if !hostNetwork(config) && !isNetworkIsolated(config) && dynamicHandler(ociRuntime) {
+		handler := r.GetRuntimeHandler()
+		if config.GetAnnotations()[annotations.UntrustedWorkload] == "true" {
+			handler = criconfig.RuntimeUntrusted
+		}
+		if handler == "" {
+			handler = c.config.DefaultRuntimeName
+		}
+		primary, err = c.providers.primary(ctx, handler)
+		if err != nil {
+			return nil, err
+		}
+	}
+	socket := ociRuntime.SandboxProviderSocket
+	if socket != "" || ociRuntime.SandboxProvider != "" {
+		if goruntime.GOOS != "linux" || !isNetworkIsolated(config) || hostNetwork(config) || ociRuntime.Sandboxer != string(criconfig.ModeShim) || (socket != "" && !filepath.IsAbs(socket)) {
 			return nil, errors.New("sandbox provider requires an absolute socket, a Linux shim handler and a network-isolated pod")
 		}
+		if ociRuntime.SandboxProvider != "" {
+			socket, err = c.providers.resolve(ctx, ociRuntime.SandboxProvider)
+			if err != nil {
+				return nil, err
+			}
+		}
+	} else {
+		socket = primary
+	}
+	if socket != "" {
 		if err := sandboxInfo.AddExtension("containerd.runtime.sandbox.provider.v1.ProviderConfig", &provider.ProviderConfig{SocketPath: socket}); err != nil {
 			return nil, err
 		}
@@ -187,11 +213,12 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 	// Create initial internal sandbox object.
 	sandbox := sandboxstore.NewSandbox(
 		sandboxstore.Metadata{
-			ID:             id,
-			Name:           name,
-			Config:         config,
-			RuntimeHandler: r.GetRuntimeHandler(),
-			ProcessLabel:   processLabel,
+			ID:              id,
+			Name:            name,
+			Config:          config,
+			RuntimeHandler:  r.GetRuntimeHandler(),
+			PrimaryProvider: primary,
+			ProcessLabel:    processLabel,
 		},
 		sandboxstore.Status{
 			State:     sandboxstore.StateUnknown,
@@ -403,10 +430,19 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 
 	// Older shims ignore unknown extensions. Fail closed before publishing
 	// a sandbox whose handler explicitly requires provider preparation.
-	if ociRuntime.SandboxProviderSocket != "" && ctrl.Attachments.GetNetwork() == nil {
+	if socket != "" && ctrl.Attachments.GetNetwork() == nil {
 		return nil, errors.New("sandbox shim did not return the required network attachment")
 	}
-	// Network-isolated Pods must not publish provider addresses as Pod IPs.
+	// Only primary ownership authorizes publishing Pod IPs.
+	if primary != "" {
+		network := ctrl.Attachments.GetNetwork()
+		if err := recordPrimaryIPs(&sandbox, network.GetPrimaryIp(), network.GetAdditionalIps()); err != nil {
+			return nil, err
+		}
+		if err := sandboxInfo.AddExtension(sandboxstore.MetadataKey, &sandbox.Metadata); err != nil {
+			return nil, err
+		}
+	}
 	if ctrl.Address != "" {
 		sandbox.Endpoint = sandboxstore.Endpoint{
 			Version: ctrl.Version,
@@ -577,8 +613,8 @@ func (c *criService) setupPodNetwork(ctx context.Context, sandbox *sandboxstore.
 		tracing.Attribute("runtime.handler", sandbox.RuntimeHandler),
 	)
 
-	if isNetworkIsolated(config) {
-		log.G(ctx).WithField("podsandboxid", id).Debugf("skipping cni setup for network-isolated sandbox")
+	if sandbox.PrimaryProvider != "" || isNetworkIsolated(config) {
+		log.G(ctx).WithField("podsandboxid", id).Debugf("skipping CNI setup for isolated or delegated sandbox")
 
 		if err := c.bringUpLoopback(path); err != nil {
 			return fmt.Errorf("unable to set lo to up: %w", err)
@@ -782,4 +818,17 @@ func logDebugCNIResult(ctx context.Context, sandboxID string, result *cni.Result
 		return
 	}
 	log.G(ctx).WithField("podsandboxid", sandboxID).Debugf("cni result: %s", string(cniResult))
+}
+
+func recordPrimaryIPs(s *sandboxstore.Sandbox, primary string, additional []string) error {
+	seen := map[netip.Addr]bool{}
+	for _, ip := range append([]string{primary}, additional...) {
+		addr, err := netip.ParseAddr(ip)
+		if err != nil || addr.Zone() != "" || !addr.IsGlobalUnicast() || seen[addr.Unmap()] {
+			return fmt.Errorf("invalid or duplicate provider Pod IP %q", ip)
+		}
+		seen[addr.Unmap()] = true
+	}
+	s.IP, s.AdditionalIPs = primary, additional
+	return nil
 }

@@ -152,8 +152,8 @@ func (c *criService) waitSandboxStop(ctx context.Context, sandbox sandboxstore.S
 
 // teardownPodNetwork removes the network from the pod
 func (c *criService) teardownPodNetwork(ctx context.Context, sandbox sandboxstore.Sandbox) error {
-	if isNetworkIsolated(sandbox.Config) {
-		log.G(ctx).WithField("podsandboxid", sandbox.ID).Debugf("skipping cni teardown for network-isolated sandbox")
+	if sandbox.PrimaryProvider != "" || isNetworkIsolated(sandbox.Config) {
+		log.G(ctx).WithField("podsandboxid", sandbox.ID).Debugf("skipping CNI teardown for isolated or delegated sandbox")
 		return nil
 	}
 	netPlugin := c.getNetworkPlugin(sandbox.RuntimeHandler)

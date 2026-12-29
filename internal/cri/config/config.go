@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	gruntime "runtime"
 	"time"
 
@@ -82,6 +83,8 @@ const (
 // Runtime struct to contain the type(ID), engine, and root variables for a default runtime
 // and a runtime for untrusted workload.
 type Runtime struct {
+	// SandboxProvider selects a registered provider by its stable name.
+	SandboxProvider string `toml:"sandbox_provider,omitempty" json:"sandboxProvider,omitempty"`
 	// SandboxProviderSocket opts isolated pods into preparation by a local
 	// provider. Requires a sandbox shim implementing the provider extension.
 	SandboxProviderSocket string `toml:"sandbox_provider_socket,omitempty" json:"sandboxProviderSocket,omitempty"`
@@ -645,7 +648,17 @@ func ValidateRuntimeConfig(ctx context.Context, c *RuntimeConfig) ([]deprecation
 		return warnings, fmt.Errorf("no corresponding runtime configured in `containerd.runtimes` for `containerd` `default_runtime_name = \"%s\"", c.ContainerdConfig.DefaultRuntimeName)
 	}
 
+	providerName := regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 	for k, r := range c.ContainerdConfig.Runtimes {
+		if r.SandboxProvider != "" {
+			if r.SandboxProviderSocket != "" {
+				return warnings, fmt.Errorf("runtime %s: sandbox_provider and sandbox_provider_socket are mutually exclusive", k)
+			}
+			if !providerName.MatchString(r.SandboxProvider) || gruntime.GOOS != "linux" || r.Sandboxer != string(ModeShim) {
+				return warnings, fmt.Errorf("runtime %s: sandbox_provider requires a valid provider name and Linux shim handler", k)
+			}
+		}
+
 		if r.CgroupWritable && !opts.IsCgroup2UnifiedMode() {
 			return warnings, fmt.Errorf("runtime %s: `cgroup_writable` is only supported on cgroup v2", k)
 		}

@@ -45,6 +45,20 @@ func TestValidateConfig(t *testing.T) {
 		serverExpected     *ServerConfig
 		warnings           []deprecation.Warning
 	}{
+		"conflicting sandbox provider settings": {
+			runtimeConfig: &RuntimeConfig{ContainerdConfig: ContainerdConfig{
+				DefaultRuntimeName: RuntimeDefault,
+				Runtimes:           map[string]Runtime{RuntimeDefault: {SandboxProvider: "router", SandboxProviderSocket: "/run/provider.sock"}},
+			}},
+			runtimeExpectedErr: "runtime default: sandbox_provider and sandbox_provider_socket are mutually exclusive",
+		},
+		"invalid provider name": {
+			runtimeConfig: &RuntimeConfig{ContainerdConfig: ContainerdConfig{
+				DefaultRuntimeName: RuntimeDefault,
+				Runtimes:           map[string]Runtime{RuntimeDefault: {SandboxProvider: "../escape", Sandboxer: string(ModeShim)}},
+			}},
+			runtimeExpectedErr: "runtime default: sandbox_provider requires a valid provider name and Linux shim handler",
+		},
 		"no default_runtime_name": {
 			runtimeConfig:      &RuntimeConfig{},
 			runtimeExpectedErr: "`default_runtime_name` is empty",

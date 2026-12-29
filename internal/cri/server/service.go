@@ -121,6 +121,7 @@ type ImageService interface {
 
 // criService implements CRIService.
 type criService struct {
+	providers *providerRegistry
 	runtime.UnimplementedRuntimeServiceServer
 	runtime.UnimplementedImageServiceServer
 
@@ -307,11 +308,21 @@ func NewCRIService(options *CRIServiceOptions) (CRIService, runtime.RuntimeServi
 		PodNetworkIsolated:        goruntime.GOOS == "linux",
 	}
 
+	c.providers = newProviderRegistry(config)
 	return c, c, nil
 }
 
 // Run starts the CRI service.
 func (c *criService) Run(ready func()) error {
+	var registrationErrCh <-chan error
+	if c.providers != nil {
+		var err error
+		registrationErrCh, err = c.providers.start()
+		if err != nil {
+			return fmt.Errorf("start sandbox provider registration: %w", err)
+		}
+		defer c.providers.server.Stop()
+	}
 	log.L.Info("Start subscribing containerd event")
 	// note: filters are any match, if you want any match but not in namespace foo
 	// then you have to manually filter namespace foo
@@ -382,9 +393,10 @@ func (c *criService) Run(ready func()) error {
 	c.initialized.Store(true)
 	ready()
 
-	var eventMonitorErr, streamServerErr, cniNetConfMonitorErr error
+	var registrationErr, eventMonitorErr, streamServerErr, cniNetConfMonitorErr error
 	// Stop the whole CRI service if any of the critical service exits.
 	select {
+	case registrationErr = <-registrationErrCh:
 	case eventMonitorErr = <-eventMonitorErrCh:
 	case streamServerErr = <-streamServerErrCh:
 	case cniNetConfMonitorErr = <-cniNetConfMonitorErrCh:
@@ -402,6 +414,9 @@ func (c *criService) Run(ready func()) error {
 		streamServerErr = err
 	}
 	log.L.Info("Stream server stopped")
+	if registrationErr != nil {
+		return fmt.Errorf("sandbox provider registration stopped: %w", registrationErr)
+	}
 	if eventMonitorErr != nil {
 		return fmt.Errorf("event monitor error: %w", eventMonitorErr)
 	}

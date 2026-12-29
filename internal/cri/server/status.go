@@ -41,19 +41,7 @@ func (c *criService) Status(ctx context.Context, r *runtime.StatusRequest) (*run
 		Type:   runtime.RuntimeReady,
 		Status: true,
 	}
-	networkCondition := &runtime.RuntimeCondition{
-		Type:   runtime.NetworkReady,
-		Status: true,
-	}
-	netPlugin := c.netPlugin[defaultNetworkPlugin]
-	// Check the status of the cni initialization
-	if netPlugin != nil {
-		if err := netPlugin.Status(); err != nil {
-			networkCondition.Status = false
-			networkCondition.Reason = networkNotReadyReason
-			networkCondition.Message = fmt.Sprintf("Network plugin returns error: %v", err)
-		}
-	}
+	networkCondition := c.networkCondition(ctx)
 
 	resp := &runtime.StatusResponse{
 		Status: &runtime.RuntimeStatus{Conditions: []*runtime.RuntimeCondition{
@@ -82,7 +70,7 @@ func (c *criService) Status(ctx context.Context, r *runtime.StatusRequest) (*run
 		}
 		resp.Info["golang"] = string(versionByt)
 
-		if netPlugin != nil {
+		if netPlugin := c.netPlugin[defaultNetworkPlugin]; netPlugin != nil {
 			cniConfig, err := json.Marshal(netPlugin.GetConfig())
 			if err != nil {
 				log.G(ctx).WithError(err).Errorf("Failed to marshal CNI config %v", err)
@@ -154,3 +142,30 @@ const (
 	// https://github.com/kubernetes/cri-api/blob/v0.29.1/pkg/apis/runtime/v1/api.proto#L1514
 	ContainerdHasDeprecationWarnings = "ContainerdHasDeprecationWarnings"
 )
+
+func (c *criService) networkCondition(ctx context.Context) *runtime.RuntimeCondition {
+	networkCondition := &runtime.RuntimeCondition{
+		Type:   runtime.NetworkReady,
+		Status: true,
+	}
+	netPlugin := c.netPlugin[defaultNetworkPlugin]
+	var socket string
+	var providerErr error
+	handler := c.config.DefaultRuntimeName
+	if rt := c.config.Runtimes[handler]; dynamicHandler(rt) {
+		socket, providerErr = c.providers.primary(ctx, handler)
+	}
+	if providerErr != nil {
+		networkCondition.Status = false
+		networkCondition.Reason = networkNotReadyReason
+		networkCondition.Message = providerErr.Error()
+	} else if socket == "" && netPlugin != nil {
+		if err := netPlugin.Status(); err != nil {
+			networkCondition.Status = false
+			networkCondition.Reason = networkNotReadyReason
+			networkCondition.Message = fmt.Sprintf("Network plugin returns error: %v", err)
+		}
+	}
+
+	return networkCondition
+}
