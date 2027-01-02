@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -95,6 +96,11 @@ type Authorizer interface {
 type ResolverOptions struct {
 	// Hosts returns registry host configurations for a namespace.
 	Hosts RegistryHosts
+
+	// MaxManifestSize limits the size in bytes of manifests accepted during
+	// resolution. Non-positive values use the package MaxManifestSize.
+	// A larger value cannot raise the package limit.
+	MaxManifestSize int64
 
 	// Headers are the HTTP request header fields sent by the resolver
 	Headers http.Header
@@ -189,6 +195,7 @@ type dockerResolver struct {
 	config              transfer.ImageResolverOptions
 	warningHandler      WarningHandler
 	descriptorURLClient *http.Client
+	maxManifestSize     int64
 }
 
 // NewResolver returns a new resolver to a Docker registry
@@ -251,6 +258,7 @@ func NewResolver(options ResolverOptions) remotes.Resolver {
 		tracker:             options.Tracker,
 		warningHandler:      options.WarningHandler,
 		descriptorURLClient: options.DescriptorURLClient,
+		maxManifestSize:     options.MaxManifestSize,
 	}
 }
 
@@ -269,17 +277,6 @@ func getManifestMediaType(resp *http.Response) string {
 	return contentType
 }
 
-type countingReader struct {
-	reader    io.Reader
-	bytesRead int64
-}
-
-func (r *countingReader) Read(p []byte) (int, error) {
-	n, err := r.reader.Read(p)
-	r.bytesRead += int64(n)
-	return n, err
-}
-
 var _ remotes.ResolverWithOptions = &dockerResolver{}
 
 func (r *dockerResolver) Resolve(ctx context.Context, ref string) (string, ocispec.Descriptor, error) {
@@ -293,23 +290,23 @@ func (r *dockerResolver) Resolve(ctx context.Context, ref string) (string, ocisp
 	}
 
 	var (
-		paths [][]string
-		dgst  = refspec.Digest()
-		caps  = HostCapabilityPull
+		paths  [][]string
+		pinned = refspec.Digest()
+		caps   = HostCapabilityPull
 	)
 
-	if dgst != "" {
-		if err := dgst.Validate(); err != nil {
+	if pinned != "" {
+		if err := pinned.Validate(); err != nil {
 			// need to fail here, since we can't actually resolve the invalid
 			// digest.
 			return "", ocispec.Descriptor{}, err
 		}
 
 		// turns out, we have a valid digest, make a url.
-		paths = append(paths, []string{"manifests", dgst.String()})
+		paths = append(paths, []string{"manifests", pinned.String()})
 
 		// fallback to blobs on not found.
-		paths = append(paths, []string{"blobs", dgst.String()})
+		paths = append(paths, []string{"blobs", pinned.String()})
 	} else {
 		// Add
 		paths = append(paths, []string{"manifests", refspec.Object})
@@ -341,6 +338,10 @@ func (r *dockerResolver) Resolve(ctx context.Context, ref string) (string, ocisp
 		return "fetch failed"
 	}
 
+	limit := MaxManifestSize
+	if r.maxManifestSize > 0 {
+		limit = min(limit, r.maxManifestSize)
+	}
 	for _, u := range paths {
 		// falling back to /blobs endpoint should happen in extreme cases - those to
 		// support legacy registries. we want to limit the fallback to when /manifests endpoint
@@ -351,6 +352,8 @@ func (r *dockerResolver) Resolve(ctx context.Context, ref string) (string, ocisp
 			break
 		}
 		for i, host := range hosts {
+			// A rejected mirror's digest must not carry over to the next host.
+			dgst := pinned
 			req := base.request(host, http.MethodHead, u...)
 			if err := req.addNamespace(base.refspec.Hostname()); err != nil {
 				return "", ocispec.Descriptor{}, err
@@ -443,7 +446,7 @@ func (r *dockerResolver) Resolve(ctx context.Context, ref string) (string, ocisp
 					dgst = dgstHeader
 				}
 			}
-			if dgst == "" || size == -1 {
+			if size <= limit && (dgst == "" || size == -1) {
 				log.G(ctx).Debug("no Docker-Content-Digest header, fetching manifest instead")
 
 				req = base.request(host, http.MethodGet, u...)
@@ -474,13 +477,18 @@ func (r *dockerResolver) Resolve(ctx context.Context, ref string) (string, ocisp
 					respHeaders = resp.Header.Clone()
 				}
 
-				bodyReader := countingReader{reader: resp.Body}
-
 				contentType = getManifestMediaType(resp)
 				err = func() error {
 					defer resp.Body.Close()
+					size = resp.ContentLength
+					if size > limit {
+						return nil
+					}
+					// Read one extra byte to distinguish an exact fit from truncation.
+					budget := min(limit, math.MaxInt64-1) + 1
+					body := &io.LimitedReader{R: resp.Body, N: budget}
 					if dgst != "" {
-						_, err = io.Copy(io.Discard, &bodyReader)
+						size, err = io.Copy(io.Discard, body)
 						return err
 					}
 
@@ -489,18 +497,18 @@ func (r *dockerResolver) Resolve(ctx context.Context, ref string) (string, ocisp
 							errdefs.ErrNotImplemented, images.MediaTypeDockerSchema1Manifest, images.MediaTypeDockerSchema2Manifest, ocispec.MediaTypeImageManifest)
 					}
 
-					dgst, err = digest.FromReader(&bodyReader)
+					dgst, err = digest.FromReader(body)
+					size = budget - body.N
 					return err
 				}()
 				if err != nil {
 					return "", ocispec.Descriptor{}, err
 				}
-				size = bodyReader.bytesRead
 			}
 			// Prevent resolving to excessively large manifests
-			if size > MaxManifestSize {
+			if size > limit {
 				if firstErrPriority < 4 {
-					firstErr = fmt.Errorf("rejecting %d byte manifest for %s: %w", size, ref, errdefs.ErrNotFound)
+					firstErr = fmt.Errorf("rejecting manifest for %s exceeding %d byte limit: %w", ref, limit, errdefs.ErrNotFound)
 					firstErrPriority = 4
 				}
 				continue

@@ -349,6 +349,93 @@ func TestWrongBasicAuthResolver(t *testing.T) {
 	}
 }
 
+func TestResolveManifestSizeLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		head, get int64
+		payload   string
+		wantRead  int
+		fallback  bool
+	}{
+		{"exact", -1, -1, "abcd", 4, false},
+		{"one over", -1, -1, "abcde", 5, false},
+		{"bounded", -1, -1, "abcdefgh", 5, false},
+		{"oversized HEAD", 8, -1, "abcdefgh", 0, false},
+		{"oversized GET", -1, 8, "abcdefgh", 0, false},
+		{"mirror fallback", -1, -1, "abcdefgh", 5, true},
+	} {
+		for _, suffix := range []string{":latest", "@" + digest.FromString("abcd").String()} {
+			t.Run(tc.name+suffix, func(t *testing.T) {
+				body := strings.NewReader(tc.payload)
+				var gets, closed int
+				client := &http.Client{Transport: rtFunc(func(req *http.Request) (*http.Response, error) {
+					resp := &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: http.NoBody, ContentLength: tc.head}
+					if req.URL.Host == "origin.test" {
+						resp.Header.Set("Docker-Content-Digest", digest.FromString("abcd").String())
+						resp.ContentLength = 4
+					} else if req.Method == http.MethodGet {
+						gets++
+						resp.ContentLength = tc.get
+						resp.Body = &fnOnClose{ReadCloser: io.NopCloser(body), BeforeClose: func() { closed++ }}
+					}
+					return resp, nil
+				})}
+				host := RegistryHost{Client: client, Host: "mirror.test", Scheme: "https", Capabilities: HostCapabilityPull | HostCapabilityResolve}
+				hosts := []RegistryHost{host}
+				if tc.fallback {
+					host.Host = "origin.test"
+					hosts = append(hosts, host)
+				}
+				r := NewResolver(ResolverOptions{
+					MaxManifestSize: 4,
+					Hosts:           func(string) ([]RegistryHost, error) { return hosts, nil },
+				})
+				_, desc, err := r.Resolve(t.Context(), "origin.test/repo"+suffix)
+				assert.Equal(t, tc.wantRead, len(tc.payload)-body.Len())
+				assert.Equal(t, gets, closed)
+				if tc.head > 4 {
+					assert.Zero(t, gets)
+				} else {
+					assert.Equal(t, 1, gets)
+				}
+				if len(tc.payload) > 4 && !tc.fallback {
+					assert.ErrorIs(t, err, errdefs.ErrNotFound)
+					assert.Empty(t, desc.Digest)
+					return
+				}
+				assert.NoError(t, err)
+				assert.Equal(t, int64(4), desc.Size)
+				assert.Equal(t, digest.FromString("abcd"), desc.Digest)
+			})
+		}
+	}
+}
+
+func TestResolverManifestSizeLimitsAreIndependent(t *testing.T) {
+	size := int64(5)
+	client := &http.Client{Transport: rtFunc(func(req *http.Request) (*http.Response, error) {
+		header := make(http.Header)
+		header.Set("Docker-Content-Digest", digest.FromString("abcde").String())
+		return &http.Response{StatusCode: http.StatusOK, Header: header, Body: http.NoBody, ContentLength: size}, nil
+	})}
+	hosts := func(string) ([]RegistryHost, error) {
+		return []RegistryHost{{Client: client, Host: "origin.test", Scheme: "https", Capabilities: HostCapabilityResolve | HostCapabilityPull}}, nil
+	}
+	const ref = "origin.test/repo:latest"
+	small := NewResolver(ResolverOptions{Hosts: hosts, MaxManifestSize: 4})
+	for _, limit := range []int64{0, -1, MaxManifestSize + 1} {
+		r := NewResolver(ResolverOptions{Hosts: hosts, MaxManifestSize: limit})
+		size = 5
+		_, _, err := r.Resolve(t.Context(), ref)
+		assert.NoError(t, err)
+		_, _, err = small.Resolve(t.Context(), ref)
+		assert.ErrorIs(t, err, errdefs.ErrNotFound)
+		size = MaxManifestSize + 1
+		_, _, err = r.Resolve(t.Context(), ref)
+		assert.ErrorIs(t, err, errdefs.ErrNotFound)
+	}
+}
+
 func TestHostFailureFallbackResolver(t *testing.T) {
 	sf := func(h http.Handler) (string, ResolverOptions, func()) {
 		s := httptest.NewServer(h)
