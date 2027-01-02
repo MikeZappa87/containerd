@@ -50,6 +50,7 @@ import (
 
 	"github.com/containerd/containerd/v2/core/content"
 	"github.com/containerd/containerd/v2/core/remotes"
+	remoteerrors "github.com/containerd/containerd/v2/core/remotes/errors"
 	"github.com/containerd/containerd/v2/core/transfer"
 	"github.com/containerd/containerd/v2/pkg/reference"
 	"github.com/containerd/containerd/v2/plugins/content/local"
@@ -1114,6 +1115,73 @@ func TestFetcherBlobEndpointForwardsResolverHeaders(t *testing.T) {
 		assert.Equal(t, "should-stay", hdr.Get("X-Test"))
 	case <-time.After(time.Second):
 		t.Fatal("blob server did not receive a request")
+	}
+}
+
+func TestFetchMirrorErrors(t *testing.T) {
+	for endpoint, mediaType := range map[string]string{"manifests": ocispec.MediaTypeImageManifest, "blobs": ocispec.MediaTypeImageLayer} {
+		for _, tc := range []struct {
+			statuses     []int
+			want         int
+			transportErr error
+		}{
+			{[]int{404}, 404, nil},
+			{[]int{404, 200}, 200, nil},
+			{[]int{503, 200}, 200, nil},
+			{[]int{404, 404}, 404, nil},
+			{[]int{404, 503}, 503, nil},
+			{[]int{503, 404}, 503, nil},
+			{[]int{403, 503}, 403, nil},
+			{[]int{404, 403, 503}, 403, nil},
+			{[]int{404, 0}, 0, context.DeadlineExceeded},
+			{[]int{404, 0}, 0, context.Canceled},
+		} {
+			t.Run(fmt.Sprintf("%s/%v/%v", endpoint, tc.statuses, tc.transportErr), func(t *testing.T) {
+				var hosts []RegistryHost
+				var attempts []int
+				for i, status := range tc.statuses {
+					client := &http.Client{Transport: rtFunc(func(req *http.Request) (*http.Response, error) {
+						assert.Contains(t, req.URL.Path, "/"+endpoint+"/")
+						if len(attempts) == 0 || attempts[len(attempts)-1] != i {
+							attempts = append(attempts, i)
+						}
+						if status == 0 {
+							return nil, tc.transportErr
+						}
+						return &http.Response{
+							Request: req, StatusCode: status, Status: http.StatusText(status),
+							Header: make(http.Header), Body: io.NopCloser(strings.NewReader("ok")), ContentLength: 2,
+						}, nil
+					})}
+					hosts = append(hosts, RegistryHost{Client: client, Host: fmt.Sprintf("host%d.test", i), Scheme: "https", Capabilities: HostCapabilityPull})
+				}
+				r := NewResolver(ResolverOptions{Hosts: func(string) ([]RegistryHost, error) { return hosts, nil }})
+				f, err := r.Fetcher(t.Context(), "origin.test/repo:latest")
+				require.NoError(t, err)
+				rc, err := f.Fetch(t.Context(), ocispec.Descriptor{MediaType: mediaType, Digest: digest.FromString("ok"), Size: 2})
+				require.NoError(t, err)
+				defer rc.Close()
+				data, err := io.ReadAll(rc)
+				require.Len(t, attempts, len(hosts))
+				for i := range attempts {
+					assert.Equal(t, i, attempts[i])
+				}
+				assert.Equal(t, tc.want == 404, errdefs.IsNotFound(err))
+				switch tc.want {
+				case 200:
+					require.NoError(t, err)
+					assert.Equal(t, "ok", string(data))
+				case 404:
+					assert.ErrorIs(t, err, errdefs.ErrNotFound)
+				case 0:
+					assert.ErrorIs(t, err, tc.transportErr)
+				default:
+					var status remoteerrors.ErrUnexpectedStatus
+					require.ErrorAs(t, err, &status)
+					assert.Equal(t, tc.want, status.StatusCode)
+				}
+			})
+		}
 	}
 }
 

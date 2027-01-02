@@ -379,43 +379,22 @@ func (r dockerFetcher) Fetch(ctx context.Context, desc ocispec.Descriptor) (io.R
 			}
 		}
 
-		// Try manifests endpoints for manifests types
+		endpoint := "blobs"
 		if images.IsManifestType(desc.MediaType) || images.IsIndexType(desc.MediaType) {
-
-			var firstErr error
-			for i, host := range pullHosts {
-				req := r.request(host, http.MethodGet, "manifests", desc.Digest.String())
-				if err := req.addNamespace(r.refspec.Hostname()); err != nil {
-					return nil, err
-				}
-
-				rc, _, err := r.open(ctx, req, desc.MediaType, offset, i == len(pullHosts)-1)
-				if err != nil {
-					// Store the error for referencing later
-					if firstErr == nil {
-						firstErr = err
-					}
-					continue // try another host
-				}
-
-				return rc, nil
-			}
-
-			return nil, firstErr
+			endpoint = "manifests"
 		}
 
-		// Finally use blobs endpoints
 		var firstErr error
 		for i, host := range pullHosts {
-			req := r.request(host, http.MethodGet, "blobs", desc.Digest.String())
+			req := r.request(host, http.MethodGet, endpoint, desc.Digest.String())
 			if err := req.addNamespace(r.refspec.Hostname()); err != nil {
 				return nil, err
 			}
 
 			rc, _, err := r.open(ctx, req, desc.MediaType, offset, i == len(pullHosts)-1)
 			if err != nil {
-				// Store the error for referencing later
-				if firstErr == nil {
+				// A missing mirror entry must not mask a failure on another host.
+				if firstErr == nil || (errdefs.IsNotFound(firstErr) && !errdefs.IsNotFound(err)) {
 					firstErr = err
 				}
 				continue // try another host
@@ -424,7 +403,7 @@ func (r dockerFetcher) Fetch(ctx context.Context, desc ocispec.Descriptor) (io.R
 			return rc, nil
 		}
 
-		if errdefs.IsNotFound(firstErr) {
+		if endpoint == "blobs" && errdefs.IsNotFound(firstErr) {
 			firstErr = fmt.Errorf("could not fetch content descriptor %v (%v) from remote: %w",
 				desc.Digest, desc.MediaType, errdefs.ErrNotFound,
 			)
